@@ -508,9 +508,9 @@ RPX Pro functions as the entertainment and tabletop workstation anchor within th
 | [`entertain-and-more/rpx`](https://github.com/entertain-and-more/rpx) | Tabletop RPG Session Control Center & GM Workstation | Primary application host |
 | [`entertain-and-more/KlangpultLight`](https://github.com/entertain-and-more/KlangpultLight) | Lightweight Soundboard & Staging Audio Companion | Specialized companion for standalone live sound effects |
 | [`file-bricks/SoftwareCenter`](https://github.com/file-bricks/SoftwareCenter) | Desktop Software & Portable Tool Launcher | One-click distribution and launch hub for RPX Pro |
-| [`ellmos-ai/ellmos-filecommander-mcp`](https://github.com/ellmos-ai/ellmos-filecommander-mcp) | Local filesystem MCP server (safe delete, search, OCR, ZIP) | Campaign asset and sound library management for AI agents |
-| [`ellmos-ai/ellmos-homebase-mcp`](https://github.com/ellmos-ai/ellmos-homebase-mcp) | Local-First Memory & Campaign Knowledge MCP | AI agent campaign memory backend |
-| [`ellmos-ai/open-compute`](https://github.com/ellmos-ai/open-compute) | Desktop Automation & OS World Interaction Engine | Autonomous OS-level workflow orchestration |
+| [`open201miles/filecommander-mcp`](https://github.com/open201miles/filecommander-mcp) | Local filesystem MCP server (safe delete, search, OCR, ZIP) | Campaign asset and sound library management for AI agents |
+| [`open201miles/homebase-mcp`](https://github.com/open201miles/homebase-mcp) | Local-First Memory & Campaign Knowledge MCP | AI agent campaign memory backend |
+| [`open201miles/open-compute`](https://github.com/open201miles/open-compute) | Desktop Automation & OS World Interaction Engine | Autonomous OS-level workflow orchestration |
 | [`open-bricks`](https://github.com/open-bricks) | Umbrella Ecosystem for Modular Local-First Tools | Global open-source architectural standards |
 
 ---

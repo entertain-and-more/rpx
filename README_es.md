@@ -471,9 +471,9 @@ RPX Pro actúa como ancla de la estación de trabajo de entretenimiento y juegos
 | [`entertain-and-more/rpx`](https://github.com/entertain-and-more/rpx) | Centro de control de sesiones de JdR de mesa y estación de trabajo del GM | Aplicación anfitriona principal |
 | [`entertain-and-more/KlangpultLight`](https://github.com/entertain-and-more/KlangpultLight) | Mesa de sonido ligera y compañero de audio para la puesta en escena | Compañero especializado para efectos de sonido en directo independientes |
 | [`file-bricks/SoftwareCenter`](https://github.com/file-bricks/SoftwareCenter) | Lanzador de software de escritorio y herramientas portables | Centro de distribución y lanzamiento con un clic para RPX Pro |
-| [`ellmos-ai/ellmos-filecommander-mcp`](https://github.com/ellmos-ai/ellmos-filecommander-mcp) | Servidor MCP del sistema de archivos local (borrado seguro, búsqueda, OCR, ZIP) | Gestión de recursos de campaña y de la biblioteca de sonidos para agentes de IA |
-| [`ellmos-ai/ellmos-homebase-mcp`](https://github.com/ellmos-ai/ellmos-homebase-mcp) | MCP de memoria local-first y conocimiento de campaña | Backend de memoria de campaña para agentes de IA |
-| [`ellmos-ai/open-compute`](https://github.com/ellmos-ai/open-compute) | Motor de automatización de escritorio e interacción con el mundo del SO | Orquestación autónoma de flujos de trabajo a nivel de SO |
+| [`open201miles/filecommander-mcp`](https://github.com/open201miles/filecommander-mcp) | Servidor MCP del sistema de archivos local (borrado seguro, búsqueda, OCR, ZIP) | Gestión de recursos de campaña y de la biblioteca de sonidos para agentes de IA |
+| [`open201miles/homebase-mcp`](https://github.com/open201miles/homebase-mcp) | MCP de memoria local-first y conocimiento de campaña | Backend de memoria de campaña para agentes de IA |
+| [`open201miles/open-compute`](https://github.com/open201miles/open-compute) | Motor de automatización de escritorio e interacción con el mundo del SO | Orquestación autónoma de flujos de trabajo a nivel de SO |
 | [`open-bricks`](https://github.com/open-bricks) | Ecosistema paraguas de herramientas modulares local-first | Estándares arquitectónicos globales de código abierto |
 
 ---

@@ -471,9 +471,9 @@ RPX Pro 是 `entertain-and-more` 与 `open-bricks` 生态中的娱乐与桌面�
 | [`entertain-and-more/rpx`](https://github.com/entertain-and-more/rpx) | 桌面 RPG 会话控制中心与 GM 工作站 | 主要应用宿主 |
 | [`entertain-and-more/KlangpultLight`](https://github.com/entertain-and-more/KlangpultLight) | 轻量级音效板与舞台音频伴侣 | 面向独立现场音效的专用伴侣 |
 | [`file-bricks/SoftwareCenter`](https://github.com/file-bricks/SoftwareCenter) | 桌面软件与便携工具启动器 | RPX Pro 的一键分发与启动中心 |
-| [`ellmos-ai/ellmos-filecommander-mcp`](https://github.com/ellmos-ai/ellmos-filecommander-mcp) | 本地文件系统 MCP 服务器(安全删除、搜索、OCR、ZIP) | 为 AI 智能体管理战役资源与音效库 |
-| [`ellmos-ai/ellmos-homebase-mcp`](https://github.com/ellmos-ai/ellmos-homebase-mcp) | 本地优先的记忆与战役知识 MCP | AI 智能体的战役记忆后端 |
-| [`ellmos-ai/open-compute`](https://github.com/ellmos-ai/open-compute) | 桌面自动化与操作系统世界交互引擎 | 自主的操作系统级工作流编排 |
+| [`open201miles/filecommander-mcp`](https://github.com/open201miles/filecommander-mcp) | 本地文件系统 MCP 服务器(安全删除、搜索、OCR、ZIP) | 为 AI 智能体管理战役资源与音效库 |
+| [`open201miles/homebase-mcp`](https://github.com/open201miles/homebase-mcp) | 本地优先的记忆与战役知识 MCP | AI 智能体的战役记忆后端 |
+| [`open201miles/open-compute`](https://github.com/open201miles/open-compute) | 桌面自动化与操作系统世界交互引擎 | 自主的操作系统级工作流编排 |
 | [`open-bricks`](https://github.com/open-bricks) | 模块化本地优先工具的总括生态 | 全局开源架构标准 |
 
 ---
