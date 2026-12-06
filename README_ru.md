@@ -471,9 +471,9 @@ RPX Pro выступает опорной развлекательной и на
 | [`entertain-and-more/rpx`](https://github.com/entertain-and-more/rpx) | Центр управления сессиями настольных RPG и рабочая станция ведущего | Основное хост-приложение |
 | [`entertain-and-more/KlangpultLight`](https://github.com/entertain-and-more/KlangpultLight) | Лёгкий саундборд и вспомогательный аудиокомпаньон для сцены | Специализированный компаньон для автономных живых звуковых эффектов |
 | [`file-bricks/SoftwareCenter`](https://github.com/file-bricks/SoftwareCenter) | Лаунчер настольного ПО и портативных инструментов | Центр распространения и запуска RPX Pro в один клик |
-| [`ellmos-ai/ellmos-filecommander-mcp`](https://github.com/ellmos-ai/ellmos-filecommander-mcp) | MCP-сервер локальной файловой системы (безопасное удаление, поиск, OCR, ZIP) | Управление ресурсами кампаний и звуковой библиотекой для ИИ-агентов |
-| [`ellmos-ai/ellmos-homebase-mcp`](https://github.com/ellmos-ai/ellmos-homebase-mcp) | MCP для Local-First памяти и знаний о кампаниях | Бэкенд памяти кампаний для ИИ-агентов |
-| [`ellmos-ai/open-compute`](https://github.com/ellmos-ai/open-compute) | Движок автоматизации рабочего стола и взаимодействия с ОС | Автономная оркестрация рабочих процессов на уровне ОС |
+| [`open201miles/filecommander-mcp`](https://github.com/open201miles/filecommander-mcp) | MCP-сервер локальной файловой системы (безопасное удаление, поиск, OCR, ZIP) | Управление ресурсами кампаний и звуковой библиотекой для ИИ-агентов |
+| [`open201miles/homebase-mcp`](https://github.com/open201miles/homebase-mcp) | MCP для Local-First памяти и знаний о кампаниях | Бэкенд памяти кампаний для ИИ-агентов |
+| [`open201miles/open-compute`](https://github.com/open201miles/open-compute) | Движок автоматизации рабочего стола и взаимодействия с ОС | Автономная оркестрация рабочих процессов на уровне ОС |
 | [`open-bricks`](https://github.com/open-bricks) | Зонтичная экосистема модульных local-first инструментов | Глобальные архитектурные стандарты с открытым исходным кодом |
 
 ---

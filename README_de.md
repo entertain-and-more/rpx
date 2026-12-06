@@ -554,9 +554,9 @@ RPX Pro bildet das Unterhaltungs- und Spielleiter-Zentrum im `entertain-and-more
 | [`entertain-and-more/rpx`](https://github.com/entertain-and-more/rpx) | Tabletop RPG Spielleiter-Kontrollzentrum & Workstation | Primäre Anwendungsbasis |
 | [`entertain-and-more/KlangpultLight`](https://github.com/entertain-and-more/KlangpultLight) | Leichtgewichtiges Soundboard & Audio-Begleiter | Spezialisierter Begleiter für Live-Soundeffekte |
 | [`file-bricks/SoftwareCenter`](https://github.com/file-bricks/SoftwareCenter) | Desktop Software- und Tool-Hub | Zentrale Plattform zur Ausführung von RPX Pro |
-| [`ellmos-ai/ellmos-filecommander-mcp`](https://github.com/ellmos-ai/ellmos-filecommander-mcp) | Lokaler Dateisystem-MCP-Server (sicheres Löschen, Suche, OCR, ZIP) | Verwaltung von Karten, Soundbibliotheken und Assets durch KI-Agenten |
-| [`ellmos-ai/ellmos-homebase-mcp`](https://github.com/ellmos-ai/ellmos-homebase-mcp) | Lokaler Wissens- und Gedächtnis-MCP-Server | Kampagnengedächtnis für KI-Spielleiter |
-| [`ellmos-ai/open-compute`](https://github.com/ellmos-ai/open-compute) | Desktop-Automatisierung und OS-Interaktion | Autonome OS-Arbeitsabläufe und Tests |
+| [`open201miles/filecommander-mcp`](https://github.com/open201miles/filecommander-mcp) | Lokaler Dateisystem-MCP-Server (sicheres Löschen, Suche, OCR, ZIP) | Verwaltung von Karten, Soundbibliotheken und Assets durch KI-Agenten |
+| [`open201miles/homebase-mcp`](https://github.com/open201miles/homebase-mcp) | Lokaler Wissens- und Gedächtnis-MCP-Server | Kampagnengedächtnis für KI-Spielleiter |
+| [`open201miles/open-compute`](https://github.com/open201miles/open-compute) | Desktop-Automatisierung und OS-Interaktion | Autonome OS-Arbeitsabläufe und Tests |
 | [`open-bricks`](https://github.com/open-bricks) | Dachorganisation für modulare, lokale Open-Source-Tools | Übergreifende Architektur- und Qualitätsstandards |
 
 ---

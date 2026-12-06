@@ -471,9 +471,9 @@ RPX Pro は、`entertain-and-more` および `open-bricks` エコシステムに
 | [`entertain-and-more/rpx`](https://github.com/entertain-and-more/rpx) | テーブルトップ RPG セッションコントロールセンター&GM ワークステーション | 主たるアプリケーションホスト |
 | [`entertain-and-more/KlangpultLight`](https://github.com/entertain-and-more/KlangpultLight) | 軽量サウンドボード&ステージング用オーディオコンパニオン | 単体のライブ効果音に特化したコンパニオン |
 | [`file-bricks/SoftwareCenter`](https://github.com/file-bricks/SoftwareCenter) | デスクトップソフトウェア&ポータブルツールのランチャー | RPX Pro のワンクリック配布・起動ハブ |
-| [`ellmos-ai/ellmos-filecommander-mcp`](https://github.com/ellmos-ai/ellmos-filecommander-mcp) | ローカルファイルシステム MCP サーバー(安全な削除、検索、OCR、ZIP) | AI エージェントによるキャンペーンアセットとサウンドライブラリの管理 |
-| [`ellmos-ai/ellmos-homebase-mcp`](https://github.com/ellmos-ai/ellmos-homebase-mcp) | ローカルファーストのメモリ&キャンペーンナレッジ MCP | AI エージェント用のキャンペーンメモリバックエンド |
-| [`ellmos-ai/open-compute`](https://github.com/ellmos-ai/open-compute) | デスクトップ自動化&OS ワールドインタラクションエンジン | 自律的な OS レベルのワークフローオーケストレーション |
+| [`open201miles/filecommander-mcp`](https://github.com/open201miles/filecommander-mcp) | ローカルファイルシステム MCP サーバー(安全な削除、検索、OCR、ZIP) | AI エージェントによるキャンペーンアセットとサウンドライブラリの管理 |
+| [`open201miles/homebase-mcp`](https://github.com/open201miles/homebase-mcp) | ローカルファーストのメモリ&キャンペーンナレッジ MCP | AI エージェント用のキャンペーンメモリバックエンド |
+| [`open201miles/open-compute`](https://github.com/open201miles/open-compute) | デスクトップ自動化&OS ワールドインタラクションエンジン | 自律的な OS レベルのワークフローオーケストレーション |
 | [`open-bricks`](https://github.com/open-bricks) | モジュール式ローカルファーストツールのための包括的エコシステム | グローバルなオープンソースのアーキテクチャ標準 |
 
 ---
