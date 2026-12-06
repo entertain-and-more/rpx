@@ -15,6 +15,7 @@ import {
   sortMissions,
 } from './engine.ts';
 import { createSeedState } from './seed.ts';
+import type { SessionState } from './types.ts';
 import { parseSafeJsonText } from '../utils/api.ts';
 import { hashPin, issuePlayerToken, verifyPinHash, verifyPlayerToken } from '../../server/auth.ts';
 import { PythonRunnerDisabledError, runSandboxedPython } from '../../server/pythonRunner.ts';
@@ -389,5 +390,66 @@ test('filterStateForViewer isolates private whispers for GM, authenticated playe
   const delta = buildDeltaContext(state, { sinceIndex: 0 });
   assert.equal(delta.briefingText.includes('Karin Flüstern'), false);
   assert.equal(delta.briefingText.includes('GM Flüstern'), false);
+});
+
+test('filterStateForViewer authorizes whispers strictly by unique characterId even when display names collide', () => {
+  const base = createSeedState();
+  const baseChar = base.characters[0];
+  let state: SessionState = {
+    ...base,
+    characters: [
+      { ...baseChar, id: 'char_aldric_1', name: 'Aldric', playerName: 'Spieler 1' },
+      { ...baseChar, id: 'char_aldric_2', name: 'Aldric', playerName: 'Spieler 2' },
+    ],
+  };
+
+  state = applyStateAction(state, {
+    type: 'chat.post',
+    speaker: 'Spielleiter',
+    role: 'whisper',
+    recipientCharacterId: 'char_aldric_1',
+    targetRecipient: 'Aldric',
+    isPrivate: true,
+    text: 'Geheimnis nur fuer Aldric Eins',
+  });
+  state = applyStateAction(state, {
+    type: 'chat.post',
+    speaker: 'Aldric',
+    role: 'whisper',
+    senderCharacterId: 'char_aldric_1',
+    targetRecipient: 'Spielleiter',
+    isPrivate: true,
+    text: 'Antwort von Aldric Eins',
+  });
+  // Ambiguous display name without recipientCharacterId must fail closed for both Aldrics
+  state = applyStateAction(state, {
+    type: 'chat.post',
+    speaker: 'Spielleiter',
+    role: 'whisper',
+    targetRecipient: 'Aldric',
+    isPrivate: true,
+    text: 'Unaufgeloeste Nachricht ohne ID',
+  });
+
+  const gmChat = filterStateForViewer(state, { role: 'gm' }).chat.map((m) => m.text).join('\n');
+  assert.ok(gmChat.includes('Geheimnis nur fuer Aldric Eins'));
+  assert.ok(gmChat.includes('Antwort von Aldric Eins'));
+  assert.ok(gmChat.includes('Unaufgeloeste Nachricht ohne ID'));
+
+  const aldric1Chat = filterStateForViewer(state, {
+    role: 'player',
+    characterId: 'char_aldric_1',
+  }).chat.map((m) => m.text).join('\n');
+  assert.ok(aldric1Chat.includes('Geheimnis nur fuer Aldric Eins'));
+  assert.ok(aldric1Chat.includes('Antwort von Aldric Eins'));
+  assert.equal(aldric1Chat.includes('Unaufgeloeste Nachricht ohne ID'), false);
+
+  const aldric2Chat = filterStateForViewer(state, {
+    role: 'player',
+    characterId: 'char_aldric_2',
+  }).chat.map((m) => m.text).join('\n');
+  assert.equal(aldric2Chat.includes('Geheimnis nur fuer Aldric Eins'), false);
+  assert.equal(aldric2Chat.includes('Antwort von Aldric Eins'), false);
+  assert.equal(aldric2Chat.includes('Unaufgeloeste Nachricht ohne ID'), false);
 });
 

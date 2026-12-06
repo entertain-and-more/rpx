@@ -115,6 +115,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
       speaker: char.name,
       role: 'whisper',
       text: whisperText.trim(),
+      senderCharacterId: char.id,
       targetRecipient: 'Spielleiter',
       isPrivate: true,
     });

@@ -103,7 +103,7 @@ Bei hinterlegtem `GEMINI_API_KEY` in `.env` (siehe `.env.example`) lassen sich d
 ```bash
 bun run lint     # TypeScript-Prüfung (tsc --noEmit)
 bun run build    # Produktions-Build (Client + dist-server/server.mjs)
-bun run test     # Engine-Suite (16 Tests) + Server A1-A5 Suite (12 Tests)
+bun run test     # Engine-Suite (17 Tests) + Server A1-A5 Suite (13 Tests)
 bun run clean    # Plattformübergreifendes Aufräumen
 ```
 

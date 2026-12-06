@@ -538,6 +538,8 @@ test('A2: WebSocket enforces GM auth on action/sfx frames and allows after gm:au
         wsConn.ws.send(JSON.stringify({ type: 'gm:auth', token: inst.gmToken }));
         const okAuth = await wsConn.nextMessage();
         assert.equal(okAuth.type, 'auth:ok');
+        const postAuthSync = await wsConn.nextMessage();
+        assert.equal(postAuthSync.type, 'state:sync');
 
         wsConn.ws.send(
           JSON.stringify({
@@ -896,6 +898,138 @@ test('A2 Confidentiality: private whispers are server-filtered per role on initi
         wsKarin.ws.terminate();
         wsTorben.ws.terminate();
         wsStage.ws.terminate();
+      }
+    }
+  );
+});
+
+test('A2 Confidentiality: duplicate display names stay isolated by unique ID and WS identity switch always pushes fresh state:sync on equal message count', async () => {
+  await withServer(
+    {
+      RPX_GM_TOKEN: 'rpx-ws-switch-id-gm-token-012345',
+      GEMINI_API_KEY: undefined,
+    },
+    async ({ inst, baseUrl }) => {
+      const lanHeaders = { 'x-forwarded-for': '203.0.113.105' };
+      const gmAuthHeaders = {
+        ...lanHeaders,
+        authorization: `Bearer ${inst.gmToken}`,
+        'content-type': 'application/json',
+      };
+
+      // Rename two PCs to the IDENTICAL display name "Aldric" while keeping distinct character IDs
+      for (const charId of ['char_karin', 'char_torben'] as const) {
+        const patchRes = await fetch(`${baseUrl}/api/v1/actions`, {
+          method: 'POST',
+          headers: gmAuthHeaders,
+          body: JSON.stringify({
+            type: 'character.patch',
+            characterId: charId,
+            patch: { name: 'Aldric' },
+          }),
+        });
+        assert.equal(patchRes.status, 200);
+      }
+
+      const authA = (await (
+        await fetch(`${baseUrl}/api/v1/play/auth`, {
+          method: 'POST',
+          headers: { ...lanHeaders, 'content-type': 'application/json' },
+          body: JSON.stringify({ characterId: 'char_karin', pin: '' }),
+        })
+      ).json()) as { token: string };
+      const authB = (await (
+        await fetch(`${baseUrl}/api/v1/play/auth`, {
+          method: 'POST',
+          headers: { ...lanHeaders, 'content-type': 'application/json' },
+          body: JSON.stringify({ characterId: 'char_torben', pin: '' }),
+        })
+      ).json()) as { token: string };
+
+      // Give BOTH identically named characters ("Aldric") the EXACT SAME count (1) of private whispers
+      const resA = await fetch(`${baseUrl}/api/v1/actions`, {
+        method: 'POST',
+        headers: gmAuthHeaders,
+        body: JSON.stringify({
+          type: 'chat.post',
+          speaker: 'Spielleiter',
+          role: 'whisper',
+          recipientCharacterId: 'char_karin',
+          targetRecipient: 'Aldric',
+          isPrivate: true,
+          text: 'ALDRIC_ONE_ONLY_SECRET',
+        }),
+      });
+      assert.equal(resA.status, 200);
+
+      const resB = await fetch(`${baseUrl}/api/v1/actions`, {
+        method: 'POST',
+        headers: gmAuthHeaders,
+        body: JSON.stringify({
+          type: 'chat.post',
+          speaker: 'Spielleiter',
+          role: 'whisper',
+          recipientCharacterId: 'char_torben',
+          targetRecipient: 'Aldric',
+          isPrivate: true,
+          text: 'ALDRIC_TWO_ONLY_SECRET',
+        }),
+      });
+      assert.equal(resB.status, 200);
+
+      const chatTexts = (body: { chat?: Array<{ text: string }> }) =>
+        (body.chat ?? []).map((m) => m.text).join('\n');
+
+      // HTTP check: char_karin ("Aldric") cannot read char_torben ("Aldric") and vice versa
+      const httpA = (await (
+        await fetch(`${baseUrl}/api/v1/state?view=play`, {
+          headers: { ...lanHeaders, 'x-rpx-player-token': authA.token },
+        })
+      ).json()) as { chat: Array<{ text: string }> };
+      const httpB = (await (
+        await fetch(`${baseUrl}/api/v1/state?view=play`, {
+          headers: { ...lanHeaders, 'x-rpx-player-token': authB.token },
+        })
+      ).json()) as { chat: Array<{ text: string }> };
+
+      assert.equal(httpA.chat.length, httpB.chat.length);
+      assert.ok(chatTexts(httpA).includes('ALDRIC_ONE_ONLY_SECRET'));
+      assert.equal(chatTexts(httpA).includes('ALDRIC_TWO_ONLY_SECRET'), false);
+      assert.ok(chatTexts(httpB).includes('ALDRIC_TWO_ONLY_SECRET'));
+      assert.equal(chatTexts(httpB).includes('ALDRIC_ONE_ONLY_SECRET'), false);
+
+      // WS identity switch: A -> B with IDENTICAL visible chat length MUST still emit state:sync with B's secret
+      const wsBase = `ws://127.0.0.1:${inst.port}/ws`;
+      const wsSwitch = await connectWsAndWaitSync(
+        `${wsBase}?view=play&playerToken=${encodeURIComponent(authA.token)}`,
+        lanHeaders
+      );
+      try {
+        assert.ok(chatTexts(wsSwitch.initialState).includes('ALDRIC_ONE_ONLY_SECRET'));
+        assert.equal(chatTexts(wsSwitch.initialState).includes('ALDRIC_TWO_ONLY_SECRET'), false);
+
+        wsSwitch.ws.send(JSON.stringify({ type: 'play:auth', token: authB.token }));
+        const authOk = await wsSwitch.nextMessage();
+        assert.equal(authOk.type, 'play:auth:ok');
+        assert.equal(authOk.characterId, 'char_torben');
+
+        const switchedSync = await wsSwitch.nextMessage();
+        assert.equal(switchedSync.type, 'state:sync');
+        const switchedText = chatTexts(switchedSync.state as { chat: Array<{ text: string }> });
+        assert.ok(switchedText.includes('ALDRIC_TWO_ONLY_SECRET'));
+        assert.equal(switchedText.includes('ALDRIC_ONE_ONLY_SECRET'), false);
+
+        // Switching to GM (gm:auth) unconditionally sends fresh state:sync with both whispers
+        wsSwitch.ws.send(JSON.stringify({ type: 'gm:auth', token: inst.gmToken }));
+        const gmOk = await wsSwitch.nextMessage();
+        assert.equal(gmOk.type, 'auth:ok');
+        const gmSync = await wsSwitch.nextMessage();
+        assert.equal(gmSync.type, 'state:sync');
+        const gmText = chatTexts(gmSync.state as { chat: Array<{ text: string }> });
+        assert.ok(gmText.includes('ALDRIC_ONE_ONLY_SECRET'));
+        assert.ok(gmText.includes('ALDRIC_TWO_ONLY_SECRET'));
+      } finally {
+        wsSwitch.ws.terminate();
       }
     }
   );

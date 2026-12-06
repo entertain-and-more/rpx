@@ -219,6 +219,8 @@ export interface ChatMessage {
   text: string;
   directSpeechVerb?: string;
   directSpeechQuote?: string;
+  senderCharacterId?: string;
+  recipientCharacterId?: string;
   targetRecipient?: string;
   isPrivate?: boolean;
   timestamp: string;
@@ -468,7 +470,16 @@ export type StateAction =
   | { type: 'poll.vote'; pollId: string; voterId: string; optionId: string }
   | { type: 'poll.close'; pollId: string }
   | { type: 'dice.roll'; actor: string; expression: string; threshold?: number; label?: string }
-  | { type: 'chat.post'; speaker: string; role: ChatRole; text: string; targetRecipient?: string; isPrivate?: boolean }
+  | {
+      type: 'chat.post';
+      speaker: string;
+      role: ChatRole;
+      text: string;
+      senderCharacterId?: string;
+      recipientCharacterId?: string;
+      targetRecipient?: string;
+      isPrivate?: boolean;
+    }
   | { type: 'plot.add'; title: string; category: PlotEvent['category']; summary: string }
   | { type: 'turn.toggle'; enabled: boolean }
   | { type: 'turn.next' }

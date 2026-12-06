@@ -103,7 +103,7 @@ If you choose to supply your own `GEMINI_API_KEY` in `.env` (see `.env.example`)
 ```bash
 bun run lint     # TypeScript typecheck (tsc --noEmit)
 bun run build    # Production Vite frontend + esbuild dist-server/server.mjs
-bun run test     # Engine tests (16) + A1-A5 security/persistence/offline server tests (12)
+bun run test     # Engine tests (17) + A1-A5 security/persistence/offline server tests (13)
 bun run clean    # Cross-platform build cleanup
 ```
 

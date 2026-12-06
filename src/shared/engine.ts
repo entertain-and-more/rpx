@@ -270,20 +270,38 @@ export function isPrivateChatMessage(
   return Boolean(msg.isPrivate || msg.role === 'whisper');
 }
 
-function matchesViewerCharacter(value: string | undefined, character: Character): boolean {
+function matchesViewerId(value: string | undefined, characterId: string): boolean {
   if (typeof value !== 'string') return false;
-  const normalized = value.trim().toLowerCase();
-  if (!normalized) return false;
-  return (
-    normalized === character.id.trim().toLowerCase() ||
-    normalized === character.name.trim().toLowerCase()
-  );
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed === characterId;
+}
+
+function resolveUniqueCharacterId(
+  characters: Character[],
+  explicitId: string | undefined,
+  fallbackValue: string | undefined,
+  allowLookup: boolean
+): string | undefined {
+  if (typeof explicitId === 'string') {
+    const trimmed = explicitId.trim();
+    if (trimmed) return trimmed;
+  }
+  if (!allowLookup || typeof fallbackValue !== 'string') {
+    return undefined;
+  }
+  const trimmedFallback = fallbackValue.trim();
+  if (!trimmedFallback) return undefined;
+  const byId = characters.find((c) => c.id === trimmedFallback);
+  if (byId) return byId.id;
+  const normalized = trimmedFallback.toLowerCase();
+  const byName = characters.filter((c) => c.name.trim().toLowerCase() === normalized);
+  return byName.length === 1 ? byName[0].id : undefined;
 }
 
 export function isChatMessageVisibleToViewer(
   msg: ChatMessage,
   viewer: StateViewer,
-  characters: Character[]
+  _characters?: Character[]
 ): boolean {
   if (viewer.role === 'gm') {
     return true;
@@ -294,13 +312,9 @@ export function isChatMessageVisibleToViewer(
   if (viewer.role !== 'player') {
     return false;
   }
-  const char = characters.find((c) => c.id === viewer.characterId);
-  if (!char) {
-    return false;
-  }
   return (
-    matchesViewerCharacter(msg.speaker, char) ||
-    matchesViewerCharacter(msg.targetRecipient, char)
+    matchesViewerId(msg.senderCharacterId, viewer.characterId) ||
+    matchesViewerId(msg.recipientCharacterId, viewer.characterId)
   );
 }
 
@@ -852,6 +866,18 @@ export function applyStateAction(
           ? formatDirectSpeech(action.text, activeLoc?.kind)
           : { text: action.text.trim() };
       const isPrivate = Boolean(action.isPrivate || action.role === 'whisper');
+      const senderCharacterId = resolveUniqueCharacterId(
+        base.characters,
+        action.senderCharacterId,
+        action.speaker,
+        action.role === 'player' || action.role === 'whisper'
+      );
+      const recipientCharacterId = resolveUniqueCharacterId(
+        base.characters,
+        action.recipientCharacterId,
+        action.targetRecipient,
+        isPrivate
+      );
 
       const msg: ChatMessage = {
         id: createId('msg'),
@@ -860,6 +886,8 @@ export function applyStateAction(
         text: formatted.text,
         directSpeechVerb: formatted.directSpeechVerb,
         directSpeechQuote: formatted.directSpeechQuote,
+        ...(senderCharacterId ? { senderCharacterId } : {}),
+        ...(recipientCharacterId ? { recipientCharacterId } : {}),
         targetRecipient: action.targetRecipient,
         isPrivate,
         timestamp: now,

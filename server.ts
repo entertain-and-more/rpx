@@ -322,13 +322,10 @@ export async function createChronikApp(options?: {
         };
         if (msg.type === 'gm:auth') {
           if (!session.forcedStage && verifyGmToken(msg.token)) {
-            const prevVisibleCount = filterStateForViewer(state, getWsViewer(session)).chat.length;
             session.gmAuthorized = true;
             session.playerToken = undefined;
             ws.send(JSON.stringify({ type: 'auth:ok', authorized: true }));
-            if (filterStateForViewer(state, getWsViewer(session)).chat.length !== prevVisibleCount) {
-              sendStateSync(ws);
-            }
+            sendStateSync(ws);
           } else {
             ws.send(
               JSON.stringify({
@@ -347,13 +344,10 @@ export async function createChronikApp(options?: {
           const candidate = typeof msg.token === 'string' ? msg.token.trim() : '';
           const charId = !session.forcedStage ? resolveAuthenticatedPlayerId(candidate) : undefined;
           if (charId) {
-            const prevVisibleCount = filterStateForViewer(state, getWsViewer(session)).chat.length;
             session.gmAuthorized = false;
             session.playerToken = candidate;
             ws.send(JSON.stringify({ type: 'play:auth:ok', authorized: true, characterId: charId }));
-            if (filterStateForViewer(state, getWsViewer(session)).chat.length !== prevVisibleCount) {
-              sendStateSync(ws);
-            }
+            sendStateSync(ws);
           } else {
             session.playerToken = undefined;
             ws.send(
@@ -656,6 +650,7 @@ export async function createChronikApp(options?: {
           speaker: char.name,
           role: action.isPrivate ? 'whisper' : 'player',
           text: String(action.text ?? '').slice(0, 600),
+          senderCharacterId: char.id,
           targetRecipient: action.isPrivate ? 'Spielleiter' : undefined,
           isPrivate: Boolean(action.isPrivate),
         };
