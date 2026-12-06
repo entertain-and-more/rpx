@@ -3,33 +3,55 @@ import type { SessionState, StateAction } from '../shared/types';
 import { audioEngine } from '../utils/audioEngine';
 import { fetchJson, getGmToken } from '../utils/api';
 
-export function useSessionSync(options?: { enableAudioPlayback?: boolean }) {
+export function useSessionSync(options?: {
+  enableAudioPlayback?: boolean;
+  view?: 'gm' | 'stage' | 'play';
+  playerToken?: string | null;
+}) {
   const [state, setState] = useState<SessionState | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const enableAudio = options?.enableAudioPlayback ?? false;
+  const view = options?.view ?? 'gm';
+  const playerToken = options?.playerToken ?? null;
+
+  const stateRequestUrl =
+    view === 'stage'
+      ? '/api/v1/state?view=stage'
+      : view === 'play'
+        ? '/api/v1/state?view=play'
+        : '/api/v1/state';
+
+  const buildStateRequestInit = useCallback((): RequestInit | undefined => {
+    if (view === 'play' && playerToken) {
+      return { headers: { 'X-RPX-Player-Token': playerToken } };
+    }
+    return undefined;
+  }, [view, playerToken]);
 
   const refreshState = useCallback(async () => {
-    const res = await fetchJson<SessionState>('/api/v1/state', undefined, {
+    const res = await fetchJson<SessionState>(stateRequestUrl, buildStateRequestInit(), {
       retries: 1,
       retryDelayMs: 600,
+      skipGmAuth: view !== 'gm',
     });
     if (res.ok && res.data) {
       setState(res.data);
       setError(null);
     }
     return res.data ?? null;
-  }, []);
+  }, [stateRequestUrl, buildStateRequestInit, view]);
 
   useEffect(() => {
     let active = true;
     let stateRetryTimer: number | undefined;
 
     async function loadInitialState() {
-      const res = await fetchJson<SessionState>('/api/v1/state', undefined, {
+      const res = await fetchJson<SessionState>(stateRequestUrl, buildStateRequestInit(), {
         retries: 2,
         retryDelayMs: 800,
+        skipGmAuth: view !== 'gm',
       });
       if (!active) return;
       if (res.ok && res.data) {
@@ -48,9 +70,23 @@ export function useSessionSync(options?: { enableAudioPlayback?: boolean }) {
     function connectWs() {
       if (!active) return;
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const gmToken = getGmToken();
-      const wsUrl = gmToken
-        ? `${protocol}//${window.location.host}/ws?gmToken=${encodeURIComponent(gmToken)}`
+      const params = new URLSearchParams();
+      if (view === 'stage') {
+        params.set('view', 'stage');
+      } else if (view === 'play') {
+        params.set('view', 'play');
+        if (playerToken) {
+          params.set('playerToken', playerToken);
+        }
+      } else {
+        const gmToken = getGmToken();
+        if (gmToken) {
+          params.set('gmToken', gmToken);
+        }
+      }
+      const query = params.toString();
+      const wsUrl = query
+        ? `${protocol}//${window.location.host}/ws?${query}`
         : `${protocol}//${window.location.host}/ws`;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
@@ -111,7 +147,7 @@ export function useSessionSync(options?: { enableAudioPlayback?: boolean }) {
       if (stateRetryTimer) window.clearTimeout(stateRetryTimer);
       wsRef.current?.close();
     };
-  }, [enableAudio]);
+  }, [enableAudio, stateRequestUrl, buildStateRequestInit, view, playerToken]);
 
   useEffect(() => {
     if (state?.world.genreTheme) {

@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Org](https://img.shields.io/badge/org-entertain--and--more-0055ff.svg)](https://github.com/entertain-and-more)
 
-> **RPX v2 (Chronik Studio)** is an MIT-licensed, local-first tabletop RPG control studio with a Game Master console (`/`), a synchronized player stage (`/stage`), a PIN-protected smartphone companion (`/play`), a sandboxed Python 3 visualization runner, SHA-256 verified multi-campaign ZIP backups, and an agent-native API (`/SKILL.md` & `/llms.txt`).
+> **RPX v2 (Chronik Studio)** is an MIT-licensed, local-first tabletop RPG control studio with a Game Master console (`/`), a synchronized player stage (`/stage`), a PIN-protected smartphone companion (`/play`), confidentiality-filtered whispers, an opt-in Python 3 visualization runner, SHA-256 verified multi-campaign ZIP backups, and an agent-native API (`/SKILL.md` & `/llms.txt`).
 
 > [!NOTE]
 > **Looking for RPX Pro v1 (PySide6 Desktop `1.0.0`)?**
@@ -28,7 +28,7 @@ flowchart LR
     Stage["Player Stage (/stage, Read-Only)"] <-->|"WS state-sync + audio"| Server
     Play["Smartphone Companion (/play)"] -->|"scrypt PIN + Bearer Token"| Server
     Server -->|"Atomic tmp+fsync+rename"| Store["Multi-Campaign Store + SHA-256 ZIP"]
-    Server -->|"AST Sandbox + Minimal Env"| Python["Python 3 Runner"]
+    Server -->|"Opt-in RPX_ENABLE_PYTHON_RUNNER=1"| Python["Python 3 Runner (Trusted GM Only)"]
     Server -.->|"Optional GEMINI_API_KEY"| Gemini["Gemini AI (or HTTP 503 Offline Hint)"]
 ```
 
@@ -39,11 +39,11 @@ flowchart LR
 | Area | Details |
 |---|---|
 | **GM Studio (`/`)** | Six focused workspaces: *Regie & Chat*, *Welt & Karte* (interactive pins, draggable tokens, location triggers), *Biograph & Figuren*, *Missionen & Regeln* (D20/combat/survival/travel), *Mischpult & Bühne*, and *KI & Schnittstelle*. |
-| **Player Stage (`/stage`)** | Read-only Beamer / TV display with genre-adaptive themes (`studio`, `fantasy`, `scifi`, `dystopia`), day/night lighting, crossfading Web Audio + uploaded MP3/WAV loops, dice overlays, and HTML/SVG widgets. |
-| **Mobile Companion (`/play`)** | QR-accessible mobile UI for players with per-character scrypt-hashed PIN lock, private whispers to the GM, inventory/health status, and live table polls. |
+| **Player Stage (`/stage`)** | Read-only Beamer / TV display with genre-adaptive themes (`studio`, `fantasy`, `scifi`, `dystopia`), day/night lighting, crossfading Web Audio + uploaded MP3/WAV loops, dice overlays, and HTML/SVG widgets. Never receives private whispers. |
+| **Mobile Companion (`/play`)** | QR-accessible mobile UI for players with per-character scrypt-hashed PIN lock, private whispers to the GM (server-filtered per authenticated player across HTTP and WebSocket), inventory/health status, and live table polls. |
 | **LAN Security Boundary** | Host loopback (`127.0.0.1` / `::1`) runs without login friction. Any non-loopback or proxy-forwarded GM mutation (`POST/PUT/PATCH/DELETE`, campaign exports, Python runs, WS `action` frames) requires a private GM token (`RPX_GM_TOKEN` or `data/.gm_token`). |
 | **Crash-Safe Multi-Campaigns** | Isolated campaign directories (`data/campaigns/<id>/`), atomic temp+`fsync`+rename writes, automatic `.bak` recovery with corrupt file quarantine in `data/backups/`, and SHA-256 verified PKZIP export/import (`rpx-chronik-bundle-v2`) with Zip-Slip protection. |
-| **Python 3 Sandbox** | Executes visualization scripts cross-platform on Windows (`python`, `py -3`, `python3`), macOS, and Linux (`PYTHON_BIN` override supported) with read-only `SESSION` context, AST module restrictions, and stripped server secrets. |
+| **Python 3 Visualization Runner** | **Disabled by default (`HTTP 403`)**; requires explicit server opt-in `RPX_ENABLE_PYTHON_RUNNER=1` strictly in trusted GM environments. Because AST filtering, `python -I`, minimal env, and 4s timeout are not OS-level isolation, executed code runs under the server account's privileges. Cross-platform (`python`, `py -3`, `python3`, `PYTHON_BIN`). |
 | **Offline Mode & Agent Interface** | 100% functional locally without `GEMINI_API_KEY`. Provides `/SKILL.md`, `/llms.txt`, token-saving `/api/v1/context` Delta briefings, and one-click Copy-Paste Web-LLM prompts. |
 
 ---
@@ -79,8 +79,8 @@ Open:
 ## Offline Mode & Optional AI
 
 RPX v2 runs **completely offline by default** without any `GEMINI_API_KEY`:
-- Worlds, interactive maps, dice, combat/travel simulation, soundboards, custom audio uploads, Python visualizations, multi-campaign switching, and SHA-256 ZIP backups all work with zero external calls.
-- When no `GEMINI_API_KEY` is configured (or left as `MY_GEMINI_API_KEY`), AI endpoints (`/api/v1/ai/{turn,biograph,widget,tts,transcribe}`) return structured HTTP `503` JSON (`{ ok: false, available: false, offlineMode: true, hint }`) while text entries to `/api/v1/ai/listen` save cleanly to the local transcript (`200`).
+- Worlds, interactive maps, dice, combat/travel simulation, soundboards, custom audio uploads, manual HTML/SVG widgets, multi-campaign switching, and SHA-256 ZIP backups all work with zero external calls (server-side Python widgets optionally via `RPX_ENABLE_PYTHON_RUNNER=1`).
+- When no `GEMINI_API_KEY` is configured (or left as `MY_GEMINI_API_KEY`), Gemini-dependent endpoints (`/api/v1/ai/{turn,biograph,widget,tts,transcribe}` plus audio `audioBase64` STT on `/api/v1/ai/listen`) return structured HTTP `503` JSON (`{ ok: false, available: false, offlineMode: true, hint }`), while `GET /api/v1/ai/status`, `GET /api/v1/gm/status`, and local text entries on `/api/v1/ai/listen` continue returning `200`.
 - Use the **Copy-Paste-Prompt (Offline / Web-KI)** tab in *KI & Schnittstelle* to hand off compact Delta briefings to any external chat interface or local LLM.
 
 If you choose to supply your own `GEMINI_API_KEY` in `.env` (see `.env.example`), you can override the configured model names at any time:
@@ -92,7 +92,8 @@ If you choose to supply your own `GEMINI_API_KEY` in `.env` (see `.env.example`)
 | `RPX_GEMINI_TTS_MODEL` | `gemini-3.8-flash-lite-tts` | Optional voice synthesis (TTS) |
 | `RPX_GEMINI_TRANSCRIBE_MODEL` | `gemini-3.5-transcribe` | Optional microphone transcription (STT) |
 | `RPX_GM_TOKEN` | *(auto in `data/.gm_token`)* | GM Bearer/Login token for LAN requests |
-| `PYTHON_BIN` | *(auto-detected)* | Explicit Python 3 executable override for visualization sandbox |
+| `RPX_ENABLE_PYTHON_RUNNER` | `0` *(disabled)* | Opt-in (`1`) for `/api/v1/python/run` & AI `run_python_widget` in trusted GM environments |
+| `PYTHON_BIN` | *(auto-detected)* | Explicit Python 3 executable override (when Python runner enabled) |
 | `RPX_DATA_DIR` | `./data` | Custom storage location for campaigns & backups |
 
 ---
@@ -102,7 +103,7 @@ If you choose to supply your own `GEMINI_API_KEY` in `.env` (see `.env.example`)
 ```bash
 bun run lint     # TypeScript typecheck (tsc --noEmit)
 bun run build    # Production Vite frontend + esbuild dist-server/server.mjs
-bun run test     # Engine tests (15) + A1-A5 security/persistence/offline server tests (10)
+bun run test     # Engine tests (16) + A1-A5 security/persistence/offline server tests (12)
 bun run clean    # Cross-platform build cleanup
 ```
 

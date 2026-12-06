@@ -2,7 +2,7 @@
 
 # rpx
 
-> RPX v2 — Chronik Studio (`2.0.0`): Local-first tabletop RPG control center, synchronized stage (/stage), smartphone companion (/play), Python sandbox, and agent API.
+> RPX v2 — Chronik Studio (`2.0.0`): Local-first tabletop RPG control center, synchronized stage (/stage), smartphone companion (/play), confidentiality-filtered whispers, opt-in Python visualization runner, and agent API.
 
 Canonical repository: https://github.com/entertain-and-more/rpx
 Legacy v1 (PySide6 Desktop `1.0.0`) archive: https://github.com/entertain-and-more/rpx/tree/archive/v1-desktop (Release `v1.0.0`)
@@ -25,11 +25,11 @@ When an optional `GEMINI_API_KEY` is provided, built-in Gemini AI helpers (GM, W
 
 ## Key Capabilities & Security Boundaries
 
-- **Synchronized Views:** `/` (GM Console), `/stage` (read-only Beamer/TV display), `/play` (smartphone companion with per-character scrypt PIN + Bearer token).
+- **Synchronized Views & Confidentiality Filtering:** `/` (GM Console, sees all messages), `/stage` (read-only Beamer/TV display, strictly public — never receives `isPrivate` / `whisper` messages), `/play` (smartphone companion with per-character scrypt PIN + Bearer token; authenticated players receive only public messages plus private whispers where they are sender or recipient).
 - **LAN GM Auth Gate:** Direct `127.0.0.1` loopback works seamlessly; non-loopback / proxy-forwarded GM REST mutations and WebSocket `action` / `sfx:trigger` frames enforce `Authorization: Bearer <RPX_GM_TOKEN>` (or `HttpOnly` cookie from `POST /api/v1/gm/auth`).
 - **Crash-Safe Persistence & Multi-Campaign ZIP (`rpx-chronik-bundle-v2`):** Temp + `fsync` + atomic rename + `.bak` recovery + corrupt quarantine; full export/import with Zip-Slip path traversal defense and SHA-256 manifest verification.
-- **Cross-Platform Python 3 Sandbox:** Auto-resolves Python on Windows (`python`, `py -3`, `python3`), macOS, and Linux without leaking host secrets (`GEMINI_API_KEY`, `RPX_GM_TOKEN`) to user scripts.
-- **Clean Offline Mode:** Without `GEMINI_API_KEY`, `/api/v1/ai/*` endpoints return structured `503` `{ ok: false, available: false, offlineMode: true, hint }` payloads (never `502` crashes), and `/SKILL.md` + `/llms.txt` + Copy-Paste Delta prompts stay ready for external/local LLMs.
+- **Opt-In Python 3 Runner (`RPX_ENABLE_PYTHON_RUNNER=1`):** Disabled by default (`HTTP 403 python_runner_disabled`). AST allowlisting, `python -I`, minimal env, and 4s timeout run scripts under the server OS account without OS/container isolation — enable only in trusted single-GM environments.
+- **Clean Offline Mode:** Without `GEMINI_API_KEY`, only Gemini-dependent endpoints (`POST /api/v1/ai/{turn,biograph,widget,tts,transcribe}` and audio `audioBase64` STT on `POST /api/v1/ai/listen`) return structured HTTP `503` `{ ok: false, available: false, offlineMode: true, hint }` payloads (never `502` crashes); status routes (`GET /api/v1/ai/status`, `GET /api/v1/gm/status`) and local text capture on `POST /api/v1/ai/listen` (`text`) continue returning HTTP `200`, while `/SKILL.md`, `/llms.txt`, and Copy-Paste Delta prompts stay ready for external/local LLMs.
 
 ## Important Files
 
@@ -37,7 +37,7 @@ When an optional `GEMINI_API_KEY` is provided, built-in Gemini AI helpers (GM, W
 - `server.ts`: Express + WebSocket server, GM auth gate, REST API, and production static serving
 - `server/auth.ts`: Scrypt player PIN store + GM LAN token / cookie / WS verification
 - `server/store.ts` & `server/zipBundle.ts`: Atomic campaign storage, `.bak` recovery, and verified PKZIP export/import
-- `server/pythonRunner.ts`: Cross-platform AST-sandboxed Python 3 visualization runner
+- `server/pythonRunner.ts`: Opt-in (`RPX_ENABLE_PYTHON_RUNNER=1`) cross-platform AST-filtered Python 3 visualization helper (trusted GM inputs only; runs with server account privileges)
 - `server/gemini.ts`: Optional Gemini integration, `RPX_GEMINI_*` model config, and clean offline mode handling
 - `README.md` / `README_de.md`: Full bilingual documentation
 - `SECURITY.md`, `PRIVACY_POLICY.md`, `SUPPORT.md`, `CONTRIBUTING.md`, `THIRD_PARTY_LICENSES.md`, `CHANGELOG.md`

@@ -18,6 +18,7 @@ export interface GmStatusInfo {
   aiConfigured: boolean;
   aiProvider?: string;
   offlineMode: boolean;
+  pythonRunnerEnabled?: boolean;
   models: {
     text: string;
     image: string;
@@ -186,7 +187,7 @@ export function buildGmAuthHeaders(inputUrl: string, existing?: HeadersInit): He
 export async function fetchJson<T = Record<string, unknown>>(
   input: string,
   init?: RequestInit,
-  options?: { retries?: number; retryDelayMs?: number }
+  options?: { retries?: number; retryDelayMs?: number; skipGmAuth?: boolean }
 ): Promise<SafeJsonResult<T>> {
   const retries = options?.retries ?? (init?.method && init.method !== 'GET' ? 0 : 2);
   const retryDelayMs = options?.retryDelayMs ?? 900;
@@ -200,7 +201,9 @@ export async function fetchJson<T = Record<string, unknown>>(
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const headers = buildGmAuthHeaders(input, init?.headers);
+      const headers = options?.skipGmAuth
+        ? new Headers(init?.headers)
+        : buildGmAuthHeaders(input, init?.headers);
       const res = await fetch(input, { ...init, headers });
       const text = await res.text();
       const ct = res.headers.get('content-type') || '';

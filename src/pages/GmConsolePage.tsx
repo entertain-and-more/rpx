@@ -311,6 +311,7 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
                 dispatch={dispatch}
                 triggerSfx={triggerSfx}
                 aiOffline={Boolean(gmStatus?.offlineMode)}
+                pythonRunnerEnabled={Boolean(gmStatus?.pythonRunnerEnabled)}
               />
             )}
             {activeTab === 'agents' && (

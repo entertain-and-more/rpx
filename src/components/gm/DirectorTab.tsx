@@ -520,7 +520,7 @@ export function DirectorTab({
           {!aiNotice && aiOffline && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-amber-500/10 px-4 py-1.5 text-[11px] text-amber-200">
               <span>
-                Offline-Modus aktiv (ohne GEMINI_API_KEY): Tisch-Chat, Würfel, Bühne, Python-Sandbox &amp; Audio laufen lokal.
+                Offline-Modus aktiv (ohne GEMINI_API_KEY): Tisch-Chat, Würfel, Bühne, HTML/SVG-Widgets &amp; Audio laufen lokal.
               </span>
               {onOpenAgents && (
                 <button

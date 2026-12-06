@@ -12,7 +12,6 @@ interface MobileCompanionPageProps {
 type MobileTab = 'status' | 'inventory' | 'vote' | 'missions';
 
 export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
-  const { state, error } = useSessionSync();
   const [tab, setTab] = useState<MobileTab>('status');
   const [selectedCharId, setSelectedCharId] = useState<string>('char_karin');
   const [whisperText, setWhisperText] = useState('');
@@ -20,6 +19,10 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
 
   // In-memory only Bearer tokens per unlocked character (never stored in localStorage)
   const [authTokens, setAuthTokens] = useState<Record<string, string>>({});
+  const { state, error } = useSessionSync({
+    view: 'play',
+    playerToken: authTokens[selectedCharId] ?? null,
+  });
   const [pinInput, setPinInput] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);

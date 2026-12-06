@@ -8,7 +8,12 @@ import { startServer, type ChronikServerInstance } from '../server.ts';
 import { createSeedState } from '../src/shared/seed.ts';
 import { clearGmSessionCookies, setPinStoreDir } from './auth.ts';
 import { getAiStatus, getGeminiModels, isAiConfigured } from './gemini.ts';
-import { buildSafePythonEnv, resolvePythonCandidates, runSandboxedPython } from './pythonRunner.ts';
+import {
+  PythonRunnerDisabledError,
+  buildSafePythonEnv,
+  resolvePythonCandidates,
+  runSandboxedPython,
+} from './pythonRunner.ts';
 import {
   createCampaign,
   deleteCampaign,
@@ -33,6 +38,7 @@ function withIsolatedEnv<T>(
     'RPX_DATA_DIR',
     'RPX_GM_TOKEN',
     'RPX_GM_REQUIRE_TOKEN_ON_LOOPBACK',
+    'RPX_ENABLE_PYTHON_RUNNER',
     'GEMINI_API_KEY',
     'RPX_GEMINI_MODEL',
     'RPX_GEMINI_IMAGE_MODEL',
@@ -95,6 +101,7 @@ function connectWsAndWaitSync(
   headers?: Record<string, string>
 ): Promise<{
   ws: WebSocket;
+  initialState: { chat: Array<{ text: string }> };
   nextMessage: () => Promise<Record<string, unknown>>;
 }> {
   return new Promise((resolve, reject) => {
@@ -148,7 +155,11 @@ function connectWsAndWaitSync(
       try {
         const first = await nextMessage();
         assert.equal(first.type, 'state:sync');
-        resolve({ ws, nextMessage });
+        resolve({
+          ws,
+          initialState: first.state as { chat: Array<{ text: string }> },
+          nextMessage,
+        });
       } catch (err) {
         reject(err);
       }
@@ -185,22 +196,121 @@ test('A1: resolvePythonCandidates supports Windows, POSIX, and PYTHON_BIN withou
   assert.equal('RPX_GM_TOKEN' in safeEnv, false);
 });
 
-test('A1: runSandboxedPython preserves UTF-8 umlauts cross-platform', async () => {
+test('A1: runSandboxedPython denies by default and preserves UTF-8 umlauts when opted in', async () => {
   const state = createSeedState();
-  const res = await runSandboxedPython(
-    `world = SESSION["world"]["name"]\nOUTPUT_HTML = f"<div data-world='{world}'>Größe prüfen: äöüßÄÖÜ</div>"`,
-    state
-  );
-  assert.equal(res.ok, true);
-  assert.equal(res.kind, 'html');
-  assert.ok(res.content.includes('Nebelmark'));
-  assert.ok(res.content.includes('äöüßÄÖÜ'));
+  await withIsolatedEnv({ RPX_ENABLE_PYTHON_RUNNER: undefined }, async () => {
+    await assert.rejects(
+      () => runSandboxedPython('OUTPUT_HTML = "<div>blocked</div>"', state),
+      (err: unknown) => err instanceof PythonRunnerDisabledError
+    );
+  });
+
+  await withIsolatedEnv({ RPX_ENABLE_PYTHON_RUNNER: '1' }, async () => {
+    const res = await runSandboxedPython(
+      `world = SESSION["world"]["name"]\nOUTPUT_HTML = f"<div data-world='{world}'>Größe prüfen: äöüßÄÖÜ</div>"`,
+      state
+    );
+    assert.equal(res.ok, true);
+    assert.equal(res.kind, 'html');
+    assert.ok(res.content.includes('Nebelmark'));
+    assert.ok(res.content.includes('äöüßÄÖÜ'));
+  });
 });
 
-test('A1: runSandboxedPython blocks unsafe imports and file I/O', async () => {
-  const state = createSeedState();
-  await assert.rejects(() => runSandboxedPython('import subprocess', state), /nicht erlaubt/i);
-  await assert.rejects(() => runSandboxedPython('open("x.txt", "w")', state), /nicht erlaubt/i);
+test('A1: runSandboxedPython blocks unsafe imports and file I/O when opted in', async () => {
+  await withIsolatedEnv({ RPX_ENABLE_PYTHON_RUNNER: '1' }, async () => {
+    const state = createSeedState();
+    await assert.rejects(() => runSandboxedPython('import subprocess', state), /nicht erlaubt/i);
+    await assert.rejects(() => runSandboxedPython('open("x.txt", "w")', state), /nicht erlaubt/i);
+  });
+});
+
+test('A1: POST /api/v1/python/run requires explicit RPX_ENABLE_PYTHON_RUNNER=1 opt-in (403 default -> 200 opt-in)', async () => {
+  // 1. Default disabled -> returns HTTP 403 JSON even for authenticated GM
+  await withServer(
+    {
+      RPX_GM_TOKEN: 'rpx-py-gate-off-token-0123456789',
+      RPX_ENABLE_PYTHON_RUNNER: undefined,
+      GEMINI_API_KEY: undefined,
+    },
+    async ({ inst, baseUrl }) => {
+      const statusRes = await fetch(`${baseUrl}/api/v1/gm/status`);
+      assert.equal(statusRes.status, 200);
+      const statusJson = (await statusRes.json()) as { pythonRunnerEnabled?: boolean };
+      assert.equal(statusJson.pythonRunnerEnabled, false);
+
+      const deniedRes = await fetch(`${baseUrl}/api/v1/python/run`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${inst.gmToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'Disabled Check',
+          code: 'OUTPUT_SVG = "<svg><text>ShouldNotRun</text></svg>"',
+        }),
+      });
+      assert.equal(deniedRes.status, 403);
+      const deniedJson = (await deniedRes.json()) as {
+        ok?: boolean;
+        code?: string;
+        enabled?: boolean;
+        error?: string;
+      };
+      assert.equal(deniedJson.ok, false);
+      assert.equal(deniedJson.code, 'python_runner_disabled');
+      assert.equal(deniedJson.enabled, false);
+      assert.ok(deniedJson.error?.includes('RPX_ENABLE_PYTHON_RUNNER=1'));
+      assert.equal(
+        inst.getState().widgets.some((w) => w.title === 'Disabled Check'),
+        false
+      );
+    }
+  );
+
+  // 2. Explicit opt-in (=1) -> runs for GM (200), still rejects unauthenticated LAN (401)
+  await withServer(
+    {
+      RPX_GM_TOKEN: 'rpx-py-gate-on-token-0123456789',
+      RPX_ENABLE_PYTHON_RUNNER: '1',
+      GEMINI_API_KEY: undefined,
+    },
+    async ({ inst, baseUrl }) => {
+      const statusRes = await fetch(`${baseUrl}/api/v1/gm/status`);
+      const statusJson = (await statusRes.json()) as { pythonRunnerEnabled?: boolean };
+      assert.equal(statusJson.pythonRunnerEnabled, true);
+
+      const lanDenied = await fetch(`${baseUrl}/api/v1/python/run`, {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.88', 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'NoAuth', code: 'OUTPUT_SVG = "<svg></svg>"' }),
+      });
+      assert.equal(lanDenied.status, 401);
+
+      const okRes = await fetch(`${baseUrl}/api/v1/python/run`, {
+        method: 'POST',
+        headers: {
+          'x-forwarded-for': '203.0.113.88',
+          authorization: `Bearer ${inst.gmToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'OptIn SVG',
+          code: 'OUTPUT_SVG = f"<svg viewBox=\\"0 0 120 40\\"><text>{SESSION[\'world\'][\'name\']}</text></svg>"',
+          pushToStage: true,
+        }),
+      });
+      assert.equal(okRes.status, 200);
+      const okJson = (await okRes.json()) as { ok?: boolean; kind?: string; content?: string };
+      assert.equal(okJson.ok, true);
+      assert.equal(okJson.kind, 'svg');
+      assert.ok(okJson.content?.includes('Nebelmark'));
+      assert.equal(
+        inst.getState().widgets.some((w) => w.title === 'OptIn SVG'),
+        true
+      );
+    }
+  );
 });
 
 // ============================================================================
@@ -510,6 +620,283 @@ test('A2: Player Companion (/play) uses per-character PIN Bearer token independe
         inst.getState().chat.some((m) => m.text === 'PlayerOK'),
         true
       );
+    }
+  );
+});
+
+test('A2 Confidentiality: private whispers are server-filtered per role on initial HTTP/WS sync and live WS broadcasts', async () => {
+  await withServer(
+    {
+      RPX_GM_TOKEN: 'rpx-whisper-privacy-gm-0123456789',
+      GEMINI_API_KEY: undefined,
+    },
+    async ({ inst, baseUrl }) => {
+      const lanHeaders = { 'x-forwarded-for': '203.0.113.99' };
+      const gmAuthHeaders = {
+        ...lanHeaders,
+        authorization: `Bearer ${inst.gmToken}`,
+        'content-type': 'application/json',
+      };
+
+      // Configure two PCs with PINs and verify /play auth tokens
+      for (const [charId, pin] of [
+        ['char_karin', '4829'],
+        ['char_torben', '7391'],
+      ] as const) {
+        const pinRes = await fetch(`${baseUrl}/api/v1/characters/${charId}/pin`, {
+          method: 'POST',
+          headers: gmAuthHeaders,
+          body: JSON.stringify({ pin }),
+        });
+        assert.equal(pinRes.status, 200);
+      }
+
+      const karinAuth = (await (
+        await fetch(`${baseUrl}/api/v1/play/auth`, {
+          method: 'POST',
+          headers: { ...lanHeaders, 'content-type': 'application/json' },
+          body: JSON.stringify({ characterId: 'char_karin', pin: '4829' }),
+        })
+      ).json()) as { token: string };
+      const torbenAuth = (await (
+        await fetch(`${baseUrl}/api/v1/play/auth`, {
+          method: 'POST',
+          headers: { ...lanHeaders, 'content-type': 'application/json' },
+          body: JSON.stringify({ characterId: 'char_torben', pin: '7391' }),
+        })
+      ).json()) as { token: string };
+
+      // 1. Seed initial public message + two separate private whispers BEFORE clients connect
+      await fetch(`${baseUrl}/api/v1/actions`, {
+        method: 'POST',
+        headers: gmAuthHeaders,
+        body: JSON.stringify({
+          type: 'chat.post',
+          speaker: 'Spielleiter',
+          role: 'gm',
+          text: 'Oeffentliche Hafendurchsage',
+        }),
+      });
+      const karinInitPlay = await fetch(`${baseUrl}/api/v1/play/action`, {
+        method: 'POST',
+        headers: {
+          ...lanHeaders,
+          authorization: `Bearer ${karinAuth.token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          characterId: 'char_karin',
+          action: {
+            type: 'chat.post',
+            speaker: 'Karin Voss',
+            role: 'whisper',
+            text: 'INIT_SECRET_KARIN_TO_GM',
+            isPrivate: true,
+          },
+        }),
+      });
+      assert.equal(karinInitPlay.status, 200);
+
+      await fetch(`${baseUrl}/api/v1/actions`, {
+        method: 'POST',
+        headers: gmAuthHeaders,
+        body: JSON.stringify({
+          type: 'chat.post',
+          speaker: 'Spielleiter',
+          role: 'whisper',
+          targetRecipient: 'Torben Falk',
+          isPrivate: true,
+          text: 'INIT_SECRET_GM_TO_TORBEN',
+        }),
+      });
+
+      const chatTexts = (body: { chat?: Array<{ text: string }> }) =>
+        (body.chat ?? []).map((m) => m.text).join('\n');
+
+      // 2. Initial HTTP GET /api/v1/state confidentiality per role
+      const gmHttpState = (await (
+        await fetch(`${baseUrl}/api/v1/state`, {
+          headers: { ...lanHeaders, authorization: `Bearer ${inst.gmToken}` },
+        })
+      ).json()) as { chat: Array<{ text: string }> };
+      assert.ok(chatTexts(gmHttpState).includes('Oeffentliche Hafendurchsage'));
+      assert.ok(chatTexts(gmHttpState).includes('INIT_SECRET_KARIN_TO_GM'));
+      assert.ok(chatTexts(gmHttpState).includes('INIT_SECRET_GM_TO_TORBEN'));
+
+      const karinHttpState = (await (
+        await fetch(`${baseUrl}/api/v1/state?view=play`, {
+          headers: { ...lanHeaders, 'x-rpx-player-token': karinAuth.token },
+        })
+      ).json()) as { chat: Array<{ text: string }> };
+      assert.ok(chatTexts(karinHttpState).includes('Oeffentliche Hafendurchsage'));
+      assert.ok(chatTexts(karinHttpState).includes('INIT_SECRET_KARIN_TO_GM'));
+      assert.equal(chatTexts(karinHttpState).includes('INIT_SECRET_GM_TO_TORBEN'), false);
+
+      const torbenHttpState = (await (
+        await fetch(`${baseUrl}/api/v1/state?playerToken=${encodeURIComponent(torbenAuth.token)}`, {
+          headers: lanHeaders,
+        })
+      ).json()) as { chat: Array<{ text: string }> };
+      assert.ok(chatTexts(torbenHttpState).includes('Oeffentliche Hafendurchsage'));
+      assert.ok(chatTexts(torbenHttpState).includes('INIT_SECRET_GM_TO_TORBEN'));
+      assert.equal(chatTexts(torbenHttpState).includes('INIT_SECRET_KARIN_TO_GM'), false);
+
+      for (const publicUrl of [
+        `${baseUrl}/api/v1/state?view=stage`,
+        `${baseUrl}/api/v1/state?view=play`,
+        `${baseUrl}/api/v1/state?playerToken=invalid-spoofed-token`,
+      ]) {
+        const publicState = (await (await fetch(publicUrl)).json()) as {
+          chat: Array<{ text: string }>;
+        };
+        assert.ok(chatTexts(publicState).includes('Oeffentliche Hafendurchsage'));
+        assert.equal(chatTexts(publicState).includes('INIT_SECRET_KARIN_TO_GM'), false);
+        assert.equal(chatTexts(publicState).includes('INIT_SECRET_GM_TO_TORBEN'), false);
+      }
+
+      const lanUnauthState = (await (
+        await fetch(`${baseUrl}/api/v1/state`, { headers: lanHeaders })
+      ).json()) as { chat: Array<{ text: string }> };
+      assert.equal(chatTexts(lanUnauthState).includes('INIT_SECRET_KARIN_TO_GM'), false);
+      assert.equal(chatTexts(lanUnauthState).includes('INIT_SECRET_GM_TO_TORBEN'), false);
+
+      // 3. Connect 4 WebSocket viewers concurrently and verify INITIAL state:sync confidentiality
+      const wsBase = `ws://127.0.0.1:${inst.port}/ws`;
+      const wsGm = await connectWsAndWaitSync(
+        `${wsBase}?gmToken=${encodeURIComponent(inst.gmToken)}`,
+        lanHeaders
+      );
+      const wsKarin = await connectWsAndWaitSync(
+        `${wsBase}?view=play&playerToken=${encodeURIComponent(karinAuth.token)}`,
+        lanHeaders
+      );
+      const wsTorben = await connectWsAndWaitSync(wsBase, {
+        ...lanHeaders,
+        'x-rpx-player-token': torbenAuth.token,
+      });
+      const wsStage = await connectWsAndWaitSync(`${wsBase}?view=stage`);
+
+      try {
+        const initGm = chatTexts(wsGm.initialState);
+        const initKarin = chatTexts(wsKarin.initialState);
+        const initTorben = chatTexts(wsTorben.initialState);
+        const initStage = chatTexts(wsStage.initialState);
+
+        assert.ok(initGm.includes('INIT_SECRET_KARIN_TO_GM'));
+        assert.ok(initGm.includes('INIT_SECRET_GM_TO_TORBEN'));
+
+        assert.ok(initKarin.includes('INIT_SECRET_KARIN_TO_GM'));
+        assert.equal(initKarin.includes('INIT_SECRET_GM_TO_TORBEN'), false);
+
+        assert.ok(initTorben.includes('INIT_SECRET_GM_TO_TORBEN'));
+        assert.equal(initTorben.includes('INIT_SECRET_KARIN_TO_GM'), false);
+
+        assert.equal(initStage.includes('INIT_SECRET_KARIN_TO_GM'), false);
+        assert.equal(initStage.includes('INIT_SECRET_GM_TO_TORBEN'), false);
+
+        // 4. Live WS update A: Karin sends a new whisper -> only GM + Karin receive it
+        const livePlayRes = await fetch(`${baseUrl}/api/v1/play/action`, {
+          method: 'POST',
+          headers: {
+            ...lanHeaders,
+            authorization: `Bearer ${karinAuth.token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            characterId: 'char_karin',
+            action: {
+              type: 'chat.post',
+              speaker: 'Karin Voss',
+              role: 'whisper',
+              text: 'LIVE_SECRET_KARIN_UPDATE',
+              isPrivate: true,
+            },
+          }),
+        });
+        assert.equal(livePlayRes.status, 200);
+        const livePlayJson = (await livePlayRes.json()) as {
+          state: { chat: Array<{ text: string }> };
+        };
+        assert.ok(chatTexts(livePlayJson.state).includes('LIVE_SECRET_KARIN_UPDATE'));
+        assert.equal(chatTexts(livePlayJson.state).includes('INIT_SECRET_GM_TO_TORBEN'), false);
+
+        const [syncGmA, syncKarinA, syncTorbenA, syncStageA] = await Promise.all([
+          wsGm.nextMessage(),
+          wsKarin.nextMessage(),
+          wsTorben.nextMessage(),
+          wsStage.nextMessage(),
+        ]);
+        for (const frame of [syncGmA, syncKarinA, syncTorbenA, syncStageA]) {
+          assert.equal(frame.type, 'state:sync');
+        }
+        assert.ok(chatTexts(syncGmA.state as { chat: Array<{ text: string }> }).includes('LIVE_SECRET_KARIN_UPDATE'));
+        assert.ok(chatTexts(syncKarinA.state as { chat: Array<{ text: string }> }).includes('LIVE_SECRET_KARIN_UPDATE'));
+        assert.equal(
+          chatTexts(syncTorbenA.state as { chat: Array<{ text: string }> }).includes('LIVE_SECRET_KARIN_UPDATE'),
+          false
+        );
+        assert.equal(
+          chatTexts(syncStageA.state as { chat: Array<{ text: string }> }).includes('LIVE_SECRET_KARIN_UPDATE'),
+          false
+        );
+
+        // 5. Live WS update B: GM whispers to char_torben (omitting isPrivate to verify whisper normalization)
+        const gmWhisperRes = await fetch(`${baseUrl}/api/v1/actions`, {
+          method: 'POST',
+          headers: gmAuthHeaders,
+          body: JSON.stringify({
+            type: 'chat.post',
+            speaker: 'Spielleiter',
+            role: 'whisper',
+            targetRecipient: 'char_torben',
+            text: 'LIVE_SECRET_GM_TO_TORBEN_ID',
+          }),
+        });
+        assert.equal(gmWhisperRes.status, 200);
+
+        const [syncGmB, syncKarinB, syncTorbenB, syncStageB] = await Promise.all([
+          wsGm.nextMessage(),
+          wsKarin.nextMessage(),
+          wsTorben.nextMessage(),
+          wsStage.nextMessage(),
+        ]);
+        assert.ok(
+          chatTexts(syncGmB.state as { chat: Array<{ text: string }> }).includes('LIVE_SECRET_GM_TO_TORBEN_ID')
+        );
+        assert.ok(
+          chatTexts(syncTorbenB.state as { chat: Array<{ text: string }> }).includes('LIVE_SECRET_GM_TO_TORBEN_ID')
+        );
+        assert.equal(
+          chatTexts(syncKarinB.state as { chat: Array<{ text: string }> }).includes('LIVE_SECRET_GM_TO_TORBEN_ID'),
+          false
+        );
+        assert.equal(
+          chatTexts(syncStageB.state as { chat: Array<{ text: string }> }).includes('LIVE_SECRET_GM_TO_TORBEN_ID'),
+          false
+        );
+
+        // 6. Verify in-band WS play:auth upgrades an unauthenticated /play socket to Torben's view only
+        const wsUpgrade = await connectWsAndWaitSync(`${wsBase}?view=play`, lanHeaders);
+        try {
+          assert.equal(chatTexts(wsUpgrade.initialState).includes('LIVE_SECRET_GM_TO_TORBEN_ID'), false);
+          wsUpgrade.ws.send(JSON.stringify({ type: 'play:auth', token: torbenAuth.token }));
+          const authReply = await wsUpgrade.nextMessage();
+          assert.equal(authReply.type, 'play:auth:ok');
+          assert.equal(authReply.characterId, 'char_torben');
+          const syncAfterUpgrade = await wsUpgrade.nextMessage();
+          assert.equal(syncAfterUpgrade.type, 'state:sync');
+          const upgradedText = chatTexts(syncAfterUpgrade.state as { chat: Array<{ text: string }> });
+          assert.ok(upgradedText.includes('LIVE_SECRET_GM_TO_TORBEN_ID'));
+          assert.equal(upgradedText.includes('LIVE_SECRET_KARIN_UPDATE'), false);
+        } finally {
+          wsUpgrade.ws.terminate();
+        }
+      } finally {
+        wsGm.ws.terminate();
+        wsKarin.ws.terminate();
+        wsTorben.ws.terminate();
+        wsStage.ws.terminate();
+      }
     }
   );
 });

@@ -31,7 +31,11 @@ const activeGmCookies = new Map<string, ActiveGmSession>();
 let customPinDir: string | null = null;
 
 export function setPinStoreDir(dir: string | null): void {
-  customPinDir = dir ? path.resolve(dir) : null;
+  const nextDir = dir ? path.resolve(dir) : null;
+  if (dir !== null && nextDir === customPinDir) {
+    return;
+  }
+  customPinDir = nextDir;
   activeTokens.clear();
 }
 
@@ -124,15 +128,19 @@ export function issuePlayerToken(characterId: string): string {
   return token;
 }
 
-export function verifyPlayerToken(token: string | undefined, characterId: string): boolean {
-  if (!token) return false;
+export function resolveAuthenticatedPlayerId(token: string | undefined): string | undefined {
+  if (!token) return undefined;
   const entry = activeTokens.get(token);
-  if (!entry) return false;
+  if (!entry) return undefined;
   if (Date.now() - entry.createdAt > TOKEN_TTL_MS) {
     activeTokens.delete(token);
-    return false;
+    return undefined;
   }
-  return entry.characterId === characterId;
+  return entry.characterId;
+}
+
+export function verifyPlayerToken(token: string | undefined, characterId: string): boolean {
+  return resolveAuthenticatedPlayerId(token) === characterId;
 }
 
 export function revokeTokensForCharacter(characterId: string): void {
@@ -159,6 +167,14 @@ export function extractBearerToken(authHeader: string | undefined): string | und
   if (!authHeader || typeof authHeader !== 'string') return undefined;
   const match = authHeader.match(/^Bearer\s+([A-Fa-f0-9]{32,128})$/);
   return match?.[1];
+}
+
+export function extractPlayerToken(headers: IncomingMessage['headers']): string | undefined {
+  const explicit = headers['x-rpx-player-token'];
+  if (typeof explicit === 'string' && explicit.trim()) {
+    return explicit.trim();
+  }
+  return extractBearerToken(headers.authorization);
 }
 
 // ============================================================================

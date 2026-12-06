@@ -11,7 +11,9 @@ import {
   buildDeltaContext,
   countUnanalyzedTranscript,
   createId,
+  filterStateForViewer,
   sanitizeWidgetContent,
+  type StateViewer,
 } from './src/shared/engine.ts';
 import {
   createCampaign,
@@ -35,6 +37,7 @@ import {
 import {
   GM_SESSION_COOKIE,
   extractBearerToken,
+  extractPlayerToken,
   getOrCreateGmToken,
   hasCharacterPin,
   isGmAuthorizedRequest,
@@ -42,13 +45,19 @@ import {
   isLoopbackRequest,
   issueGmSessionCookie,
   issuePlayerToken,
+  resolveAuthenticatedPlayerId,
   revokeGmSessionCookie,
   setCharacterPin,
   verifyCharacterPin,
   verifyGmToken,
   verifyPlayerToken,
 } from './server/auth.ts';
-import { runSandboxedPython } from './server/pythonRunner.ts';
+import {
+  PythonRunnerDisabledError,
+  RPX_ENABLE_PYTHON_RUNNER_ENV,
+  isPythonRunnerEnabled,
+  runSandboxedPython,
+} from './server/pythonRunner.ts';
 import { renderLlmsTxt, renderSkillMd } from './server/agentDocs.ts';
 import {
   AiOfflineError,
@@ -118,6 +127,152 @@ export async function createChronikApp(options?: {
   const gmToken = getOrCreateGmToken();
   let state: SessionState = loadPersistedState();
 
+  function viewerCacheKey(viewer: StateViewer): string {
+    return viewer.role === 'player' ? `player:${viewer.characterId}` : viewer.role;
+  }
+
+  function resolveHttpStateViewer(req: express.Request): StateViewer {
+    let viewParam: string | null = null;
+    let queryPlayerToken: string | undefined;
+    try {
+      const parsed = new URL(req.originalUrl || req.url || '/', 'http://127.0.0.1');
+      viewParam = parsed.searchParams.get('view');
+      const rawQueryToken = parsed.searchParams.get('playerToken')?.trim();
+      if (rawQueryToken) {
+        queryPlayerToken = rawQueryToken;
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+
+    if (viewParam === 'stage') {
+      return { role: 'stage' };
+    }
+
+    const explicitHeaderToken =
+      typeof req.headers['x-rpx-player-token'] === 'string' &&
+      req.headers['x-rpx-player-token'].trim()
+        ? req.headers['x-rpx-player-token'].trim()
+        : undefined;
+    const explicitPlayerToken = explicitHeaderToken ?? queryPlayerToken;
+    if (explicitPlayerToken) {
+      const charId = resolveAuthenticatedPlayerId(explicitPlayerToken);
+      return charId ? { role: 'player', characterId: charId } : { role: 'stage' };
+    }
+
+    const bearer = extractBearerToken(req.headers.authorization);
+    if (bearer) {
+      const playerCharId = resolveAuthenticatedPlayerId(bearer);
+      if (playerCharId) {
+        return { role: 'player', characterId: playerCharId };
+      }
+    }
+
+    if (viewParam === 'play') {
+      return { role: 'stage' };
+    }
+
+    if (isGmAuthorizedRequest(req)) {
+      return { role: 'gm' };
+    }
+
+    return { role: 'stage' };
+  }
+
+  interface WsClientSession {
+    gmAuthorized: boolean;
+    forcedStage: boolean;
+    playerToken?: string;
+  }
+
+  const wsClientState = new WeakMap<WebSocket, WsClientSession>();
+
+  function resolveInitialWsSession(req: http.IncomingMessage): WsClientSession {
+    let viewParam: string | null = null;
+    let queryPlayerToken: string | undefined;
+    try {
+      const parsed = new URL(req.url || '/ws', 'http://127.0.0.1');
+      viewParam = parsed.searchParams.get('view');
+      const rawQueryToken = parsed.searchParams.get('playerToken')?.trim();
+      if (rawQueryToken) {
+        queryPlayerToken = rawQueryToken;
+      }
+    } catch {
+      // Ignore malformed WS URLs
+    }
+
+    if (viewParam === 'stage') {
+      return { gmAuthorized: false, forcedStage: true };
+    }
+
+    const explicitHeaderToken =
+      typeof req.headers['x-rpx-player-token'] === 'string' &&
+      req.headers['x-rpx-player-token'].trim()
+        ? req.headers['x-rpx-player-token'].trim()
+        : undefined;
+    const explicitPlayerToken = explicitHeaderToken ?? queryPlayerToken;
+    if (explicitPlayerToken) {
+      const validPlayer = resolveAuthenticatedPlayerId(explicitPlayerToken);
+      return {
+        gmAuthorized: false,
+        forcedStage: false,
+        playerToken: validPlayer ? explicitPlayerToken : undefined,
+      };
+    }
+
+    const bearer = extractBearerToken(req.headers.authorization);
+    if (bearer && resolveAuthenticatedPlayerId(bearer)) {
+      return { gmAuthorized: false, forcedStage: false, playerToken: bearer };
+    }
+
+    if (viewParam === 'play') {
+      return { gmAuthorized: false, forcedStage: false };
+    }
+
+    return { gmAuthorized: isGmAuthorizedWs(req), forcedStage: false };
+  }
+
+  function getWsViewer(session?: WsClientSession): StateViewer {
+    if (!session || session.forcedStage) {
+      return { role: 'stage' };
+    }
+    if (session.gmAuthorized) {
+      return { role: 'gm' };
+    }
+    if (session.playerToken) {
+      const charId = resolveAuthenticatedPlayerId(session.playerToken);
+      if (charId) {
+        return { role: 'player', characterId: charId };
+      }
+      session.playerToken = undefined;
+    }
+    return { role: 'stage' };
+  }
+
+  function sendStateSync(ws: WebSocket) {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    const viewer = getWsViewer(wsClientState.get(ws));
+    ws.send(JSON.stringify({ type: 'state:sync', state: filterStateForViewer(state, viewer) }));
+  }
+
+  function broadcastStateSync() {
+    const cache = new Map<string, string>();
+    for (const client of wss.clients) {
+      if (client.readyState !== WebSocket.OPEN) continue;
+      const viewer = getWsViewer(wsClientState.get(client));
+      const key = viewerCacheKey(viewer);
+      let serialized = cache.get(key);
+      if (!serialized) {
+        serialized = JSON.stringify({
+          type: 'state:sync',
+          state: filterStateForViewer(state, viewer),
+        });
+        cache.set(key, serialized);
+      }
+      client.send(serialized);
+    }
+  }
+
   function broadcast(payload: Record<string, unknown>) {
     const serialized = JSON.stringify(payload);
     for (const client of wss.clients) {
@@ -130,7 +285,7 @@ export async function createChronikApp(options?: {
   function commitState(next: SessionState, extraEvent?: Record<string, unknown>) {
     state = next;
     savePersistedState(state);
-    broadcast({ type: 'state:sync', state });
+    broadcastStateSync();
     if (extraEvent) {
       broadcast(extraEvent);
     }
@@ -152,11 +307,10 @@ export async function createChronikApp(options?: {
     });
   }
 
-  const wsAuthState = new WeakMap<WebSocket, boolean>();
-
   wss.on('connection', (ws, req) => {
-    wsAuthState.set(ws, isGmAuthorizedWs(req));
-    ws.send(JSON.stringify({ type: 'state:sync', state }));
+    const session = resolveInitialWsSession(req);
+    wsClientState.set(ws, session);
+    sendStateSync(ws);
 
     ws.on('message', (raw) => {
       try {
@@ -167,15 +321,46 @@ export async function createChronikApp(options?: {
           soundId?: string;
         };
         if (msg.type === 'gm:auth') {
-          if (verifyGmToken(msg.token)) {
-            wsAuthState.set(ws, true);
+          if (!session.forcedStage && verifyGmToken(msg.token)) {
+            const prevVisibleCount = filterStateForViewer(state, getWsViewer(session)).chat.length;
+            session.gmAuthorized = true;
+            session.playerToken = undefined;
             ws.send(JSON.stringify({ type: 'auth:ok', authorized: true }));
+            if (filterStateForViewer(state, getWsViewer(session)).chat.length !== prevVisibleCount) {
+              sendStateSync(ws);
+            }
           } else {
             ws.send(
               JSON.stringify({
                 type: 'auth:error',
-                code: 'gm_auth_invalid',
-                error: 'Ungültiges GM-Token für WebSocket.',
+                code: session.forcedStage ? 'stage_view_locked' : 'gm_auth_invalid',
+                error: session.forcedStage
+                  ? 'Die Bühne (/stage) bleibt strikt schreibgeschützt und ohne GM-Rechte.'
+                  : 'Ungültiges GM-Token für WebSocket.',
+              })
+            );
+          }
+          return;
+        }
+
+        if (msg.type === 'play:auth') {
+          const candidate = typeof msg.token === 'string' ? msg.token.trim() : '';
+          const charId = !session.forcedStage ? resolveAuthenticatedPlayerId(candidate) : undefined;
+          if (charId) {
+            const prevVisibleCount = filterStateForViewer(state, getWsViewer(session)).chat.length;
+            session.gmAuthorized = false;
+            session.playerToken = candidate;
+            ws.send(JSON.stringify({ type: 'play:auth:ok', authorized: true, characterId: charId }));
+            if (filterStateForViewer(state, getWsViewer(session)).chat.length !== prevVisibleCount) {
+              sendStateSync(ws);
+            }
+          } else {
+            session.playerToken = undefined;
+            ws.send(
+              JSON.stringify({
+                type: 'auth:error',
+                code: 'player_auth_invalid',
+                error: 'Ungültiges Spieler-Token für WebSocket.',
               })
             );
           }
@@ -183,7 +368,7 @@ export async function createChronikApp(options?: {
         }
 
         if (msg.type === 'action' && msg.action) {
-          if (!wsAuthState.get(ws)) {
+          if (!session.gmAuthorized || session.forcedStage) {
             ws.send(
               JSON.stringify({
                 type: 'auth:error',
@@ -196,7 +381,7 @@ export async function createChronikApp(options?: {
           const next = applyStateAction(state, msg.action);
           commitState(next);
         } else if (msg.type === 'sfx:trigger' && msg.soundId) {
-          if (!wsAuthState.get(ws)) {
+          if (!session.gmAuthorized || session.forcedStage) {
             ws.send(
               JSON.stringify({
                 type: 'auth:error',
@@ -251,6 +436,7 @@ export async function createChronikApp(options?: {
       aiConfigured: aiStatus.available,
       aiProvider: aiStatus.provider,
       offlineMode: aiStatus.offlineMode,
+      pythonRunnerEnabled: isPythonRunnerEnabled(),
       models: aiStatus.models,
       hint: aiStatus.hint,
       activeCampaignId: campaigns.activeCampaignId,
@@ -289,9 +475,10 @@ export async function createChronikApp(options?: {
     res.json(getAiStatus());
   });
 
-  // Core State & Delta Context API (read-only for /stage & /play)
-  app.get('/api/v1/state', (_req, res) => {
-    res.json(state);
+  // Core State & Delta Context API (confidentiality-filtered for /stage & /play)
+  app.get('/api/v1/state', (req, res) => {
+    const viewer = resolveHttpStateViewer(req);
+    res.json(filterStateForViewer(state, viewer));
   });
 
   app.get('/api/v1/context', (req, res) => {
@@ -446,9 +633,9 @@ export async function createChronikApp(options?: {
         return res.status(400).json({ error: 'Ungültige Spieler-Aktion.' });
       }
 
+      const suppliedPlayerToken = extractPlayerToken(req.headers);
       if (hasCharacterPin(characterId)) {
-        const token = extractBearerToken(req.headers.authorization);
-        if (!verifyPlayerToken(token, characterId)) {
+        if (!verifyPlayerToken(suppliedPlayerToken, characterId)) {
           return res.status(401).json({
             error: 'Dieser Charakter ist per PIN geschützt. Bitte zuerst entsperren.',
           });
@@ -494,14 +681,33 @@ export async function createChronikApp(options?: {
 
       const next = applyStateAction(state, sanitizedAction);
       commitState(next);
-      return res.json({ ok: true, version: state.version, state });
+      const authedCharId = resolveAuthenticatedPlayerId(suppliedPlayerToken);
+      const viewer: StateViewer =
+        authedCharId === char.id
+          ? { role: 'player', characterId: char.id }
+          : { role: 'stage' };
+      return res.json({
+        ok: true,
+        version: state.version,
+        state: filterStateForViewer(state, viewer),
+      });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Aktionsfehler' });
     }
   });
 
-  // Sandboxed Local Python Visualization Runner (GM-only)
+  // Python Visualization Runner (GM-only + explicit opt-in via RPX_ENABLE_PYTHON_RUNNER=1)
   app.post('/api/v1/python/run', requireGmAuth, async (req, res) => {
+    if (!isPythonRunnerEnabled()) {
+      return res.status(403).json({
+        ok: false,
+        code: 'python_runner_disabled',
+        enabled: false,
+        envVar: RPX_ENABLE_PYTHON_RUNNER_ENV,
+        error:
+          'Serverseitige Python-Ausführung ist standardmäßig deaktiviert. Setze RPX_ENABLE_PYTHON_RUNNER=1 ausschließlich in vertrauenswürdigen Spielleiter-Umgebungen (Skripte laufen ohne OS-Sandbox unter dem Serverkonto).',
+      });
+    }
     try {
       const { code, title, tags, pushToStage, activate } = req.body ?? {};
       if (typeof code !== 'string' || !code.trim()) {
@@ -542,6 +748,15 @@ export async function createChronikApp(options?: {
         widget,
       });
     } catch (err) {
+      if (err instanceof PythonRunnerDisabledError) {
+        return res.status(403).json({
+          ok: false,
+          code: err.code,
+          enabled: false,
+          envVar: RPX_ENABLE_PYTHON_RUNNER_ENV,
+          error: err.message,
+        });
+      }
       return res.status(400).json({
         error: err instanceof Error ? err.message : 'Python-Skript konnte nicht ausgeführt werden.',
       });
@@ -596,7 +811,7 @@ export async function createChronikApp(options?: {
       });
       if (activate) {
         state = result.state;
-        broadcast({ type: 'state:sync', state });
+        broadcastStateSync();
       }
       return res.status(201).json({
         ok: true,
@@ -614,7 +829,7 @@ export async function createChronikApp(options?: {
     try {
       const result = switchCampaign(req.params.id);
       state = result.state;
-      broadcast({ type: 'state:sync', state });
+      broadcastStateSync();
       return res.json({
         ok: true,
         campaign: result.campaign,
@@ -672,7 +887,7 @@ export async function createChronikApp(options?: {
       const imported = importCampaignZip(zipBuffer, { name, activate });
       if (activate) {
         state = imported.state;
-        broadcast({ type: 'state:sync', state });
+        broadcastStateSync();
       }
       return res.status(201).json({
         ok: true,

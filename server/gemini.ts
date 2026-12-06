@@ -1,7 +1,13 @@
 import { FunctionDeclaration, GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type { SessionState, StateAction, StageWidget } from '../src/shared/types.ts';
-import { applyStateAction, buildDeltaContext, createId, isInterjectionAllowed } from '../src/shared/engine.ts';
-import { runSandboxedPython } from './pythonRunner.ts';
+import {
+  applyStateAction,
+  buildDeltaContext,
+  createId,
+  isInterjectionAllowed,
+  isPrivateChatMessage,
+} from '../src/shared/engine.ts';
+import { isPythonRunnerEnabled, runSandboxedPython } from './pythonRunner.ts';
 
 export interface GeminiModelConfig {
   text: string;
@@ -331,7 +337,12 @@ export async function runAgentTurn(
           minutes: args.minutes,
           rollEvents: Boolean(args.rollEvents),
         };
-      } else if (call.name === 'run_python_widget' && typeof args.title === 'string' && typeof args.code === 'string') {
+      } else if (
+        call.name === 'run_python_widget' &&
+        isPythonRunnerEnabled() &&
+        typeof args.title === 'string' &&
+        typeof args.code === 'string'
+      ) {
         try {
           const pyRes = await runSandboxedPython(args.code, nextState);
           action = {
@@ -726,7 +737,10 @@ export async function generateWorldSnapshotSummary(state: SessionState): Promise
         locations: state.locations.map((l) => ({ name: l.name, kind: l.kind, summary: l.summary })),
         uniqueItems: state.uniqueItems.map((i) => ({ name: i.name, desc: i.description })),
         recentPlot: state.plotLog.slice(0, 6),
-        recentChat: state.chat.slice(-8).map((c) => `${c.speaker}: ${c.text}`),
+        recentChat: state.chat
+          .filter((c) => !isPrivateChatMessage(c))
+          .slice(-8)
+          .map((c) => `${c.speaker}: ${c.text}`),
       }),
       config: {
         systemInstruction:

@@ -24,6 +24,7 @@ interface MixerWidgetsTabProps {
   dispatch: (action: StateAction) => Promise<SessionState | null>;
   triggerSfx: (soundId: string, preset?: string, src?: string) => Promise<void>;
   aiOffline?: boolean;
+  pythonRunnerEnabled?: boolean;
 }
 
 const PYTHON_TEMPLATES: Array<{ id: string; label: string; title: string; code: string }> = [
@@ -132,6 +133,7 @@ export function MixerWidgetsTab({
   dispatch,
   triggerSfx,
   aiOffline = false,
+  pythonRunnerEnabled = false,
 }: MixerWidgetsTabProps) {
   const [albumFilter, setAlbumFilter] = useState<'all' | MixerMediaItem['kind']>('all');
   const [widgetPrompt, setWidgetPrompt] = useState('');
@@ -492,7 +494,7 @@ export function MixerWidgetsTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fg)]">
                 <Terminal className="h-4 w-4 text-[var(--accent)]" />
-                Lokaler Python-Visualisierungs-Runner (isoliert · lesender SESSION-Zugriff)
+                Lokaler Python-Visualisierungs-Runner (Opt-in · lesender SESSION-Zugriff)
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {PYTHON_TEMPLATES.map((tpl) => (
@@ -511,6 +513,13 @@ export function MixerWidgetsTab({
                 ))}
               </div>
             </div>
+
+            {!pythonRunnerEnabled && (
+              <div className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                Standardmäßig deaktiviert (HTTP 403): Python-Skripte laufen mit Rechten des Serverkontos ohne OS-Sandbox. Für vertrauenswürdige Spielleiter-Umgebungen mit{' '}
+                <code className="font-mono-tabular">RPX_ENABLE_PYTHON_RUNNER=1</code> aktivieren (HTML/SVG-Editor bleibt jederzeit direkt nutzbar).
+              </div>
+            )}
 
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
@@ -556,7 +565,7 @@ export function MixerWidgetsTab({
 
         {aiOffline && (
           <div className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-            Offline-Modus aktiv: Python-Studio, HTML/SVG-Editor, Web-Audio-Synth und eigene MP3/WAV-Uploads arbeiten vollständig lokal ohne GEMINI_API_KEY.
+            Offline-Modus aktiv: HTML/SVG-Editor, Web-Audio-Synth und eigene MP3/WAV-Uploads arbeiten lokal ohne GEMINI_API_KEY (Python-Runner optional per RPX_ENABLE_PYTHON_RUNNER=1).
           </div>
         )}
 

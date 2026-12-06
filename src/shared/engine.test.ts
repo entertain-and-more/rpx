@@ -7,6 +7,7 @@ import {
   calculateTravelPlan,
   computeDayPhase,
   countUnanalyzedTranscript,
+  filterStateForViewer,
   formatDirectSpeech,
   isInterjectionAllowed,
   rollDice,
@@ -16,7 +17,7 @@ import {
 import { createSeedState } from './seed.ts';
 import { parseSafeJsonText } from '../utils/api.ts';
 import { hashPin, issuePlayerToken, verifyPinHash, verifyPlayerToken } from '../../server/auth.ts';
-import { runSandboxedPython } from '../../server/pythonRunner.ts';
+import { PythonRunnerDisabledError, runSandboxedPython } from '../../server/pythonRunner.ts';
 
 test('formatDirectSpeech selects contextual German verb and capitalizes quote', () => {
   const scared = formatDirectSpeech('"ich habe angst"', 'ruin');
@@ -307,17 +308,86 @@ test('scrypt PIN hashing and in-memory player Bearer tokens verify securely', ()
   assert.equal(verifyPlayerToken(token, 'char_torben'), false);
 });
 
-test('sandboxed Python runner executes SVG visualization and blocks unsafe imports/dunders', async () => {
+test('Python runner stays disabled by default and blocks unsafe imports when opted in', async () => {
   const state = createSeedState();
-  const okRes = await runSandboxedPython(
-    `name = SESSION["world"]["name"]\nOUTPUT_SVG = f'<svg viewBox="0 0 200 60"><text x="10" y="30">{name}</text></svg>'`,
-    state
-  );
-  assert.equal(okRes.ok, true);
-  assert.equal(okRes.kind, 'svg');
-  assert.ok(okRes.content.includes('Nebelmark'));
+  const prevFlag = process.env.RPX_ENABLE_PYTHON_RUNNER;
+  delete process.env.RPX_ENABLE_PYTHON_RUNNER;
+  try {
+    await assert.rejects(
+      () => runSandboxedPython('OUTPUT_SVG = "<svg></svg>"', state),
+      (err: unknown) => err instanceof PythonRunnerDisabledError
+    );
 
-  await assert.rejects(() => runSandboxedPython('import os\nprint(os.listdir("."))', state), /nicht erlaubt/i);
-  await assert.rejects(() => runSandboxedPython('print((1).__class__.__mro__)', state), /nicht erlaubt/i);
+    process.env.RPX_ENABLE_PYTHON_RUNNER = '1';
+    const okRes = await runSandboxedPython(
+      `name = SESSION["world"]["name"]\nOUTPUT_SVG = f'<svg viewBox="0 0 200 60"><text x="10" y="30">{name}</text></svg>'`,
+      state
+    );
+    assert.equal(okRes.ok, true);
+    assert.equal(okRes.kind, 'svg');
+    assert.ok(okRes.content.includes('Nebelmark'));
+
+    await assert.rejects(() => runSandboxedPython('import os\nprint(os.listdir("."))', state), /nicht erlaubt/i);
+    await assert.rejects(() => runSandboxedPython('print((1).__class__.__mro__)', state), /nicht erlaubt/i);
+  } finally {
+    if (prevFlag === undefined) {
+      delete process.env.RPX_ENABLE_PYTHON_RUNNER;
+    } else {
+      process.env.RPX_ENABLE_PYTHON_RUNNER = prevFlag;
+    }
+  }
+});
+
+test('filterStateForViewer isolates private whispers for GM, authenticated players, and stage', () => {
+  let state = createSeedState();
+  state = applyStateAction(state, {
+    type: 'chat.post',
+    speaker: 'Spielleiter',
+    role: 'gm',
+    text: 'Öffentliche Ansage im Hafen.',
+  });
+  state = applyStateAction(state, {
+    type: 'chat.post',
+    speaker: 'Karin Voss',
+    role: 'whisper',
+    targetRecipient: 'Spielleiter',
+    text: 'Karin Flüstern geheim',
+  });
+  state = applyStateAction(state, {
+    type: 'chat.post',
+    speaker: 'Spielleiter',
+    role: 'whisper',
+    targetRecipient: 'char_torben',
+    isPrivate: true,
+    text: 'GM Flüstern an Torben',
+  });
+
+  // role='whisper' must normalize isPrivate=true
+  assert.equal(state.chat.find((m) => m.text.includes('Karin Flüstern'))?.isPrivate, true);
+
+  const gmView = filterStateForViewer(state, { role: 'gm' });
+  assert.equal(gmView.chat.some((m) => m.text.includes('Öffentliche Ansage')), true);
+  assert.equal(gmView.chat.some((m) => m.text.includes('Karin Flüstern geheim')), true);
+  assert.equal(gmView.chat.some((m) => m.text.includes('GM Flüstern an Torben')), true);
+
+  const stageView = filterStateForViewer(state, { role: 'stage' });
+  assert.equal(stageView.chat.some((m) => m.text.includes('Öffentliche Ansage')), true);
+  assert.equal(stageView.chat.some((m) => m.text.includes('Karin Flüstern')), false);
+  assert.equal(stageView.chat.some((m) => m.text.includes('GM Flüstern')), false);
+
+  const karinView = filterStateForViewer(state, { role: 'player', characterId: 'char_karin' });
+  assert.equal(karinView.chat.some((m) => m.text.includes('Öffentliche Ansage')), true);
+  assert.equal(karinView.chat.some((m) => m.text.includes('Karin Flüstern geheim')), true);
+  assert.equal(karinView.chat.some((m) => m.text.includes('GM Flüstern an Torben')), false);
+
+  const torbenView = filterStateForViewer(state, { role: 'player', characterId: 'char_torben' });
+  assert.equal(torbenView.chat.some((m) => m.text.includes('Öffentliche Ansage')), true);
+  assert.equal(torbenView.chat.some((m) => m.text.includes('GM Flüstern an Torben')), true);
+  assert.equal(torbenView.chat.some((m) => m.text.includes('Karin Flüstern geheim')), false);
+
+  // Private whispers stay excluded from delta briefings too
+  const delta = buildDeltaContext(state, { sinceIndex: 0 });
+  assert.equal(delta.briefingText.includes('Karin Flüstern'), false);
+  assert.equal(delta.briefingText.includes('GM Flüstern'), false);
 });
 

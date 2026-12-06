@@ -1,5 +1,6 @@
 import type {
   AgentConfig,
+  Character,
   ChatMessage,
   DayPhase,
   DiceRollResult,
@@ -258,6 +259,66 @@ export function calculateTravelPlan(params: {
   };
 }
 
+export type StateViewer =
+  | { role: 'gm' }
+  | { role: 'stage' }
+  | { role: 'player'; characterId: string };
+
+export function isPrivateChatMessage(
+  msg: Pick<ChatMessage, 'isPrivate' | 'role'>
+): boolean {
+  return Boolean(msg.isPrivate || msg.role === 'whisper');
+}
+
+function matchesViewerCharacter(value: string | undefined, character: Character): boolean {
+  if (typeof value !== 'string') return false;
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return false;
+  return (
+    normalized === character.id.trim().toLowerCase() ||
+    normalized === character.name.trim().toLowerCase()
+  );
+}
+
+export function isChatMessageVisibleToViewer(
+  msg: ChatMessage,
+  viewer: StateViewer,
+  characters: Character[]
+): boolean {
+  if (viewer.role === 'gm') {
+    return true;
+  }
+  if (!isPrivateChatMessage(msg)) {
+    return true;
+  }
+  if (viewer.role !== 'player') {
+    return false;
+  }
+  const char = characters.find((c) => c.id === viewer.characterId);
+  if (!char) {
+    return false;
+  }
+  return (
+    matchesViewerCharacter(msg.speaker, char) ||
+    matchesViewerCharacter(msg.targetRecipient, char)
+  );
+}
+
+export function filterStateForViewer(
+  state: SessionState,
+  viewer: StateViewer
+): SessionState {
+  if (viewer.role === 'gm') {
+    return state;
+  }
+  return {
+    ...state,
+    chat: state.chat.filter((msg) =>
+      isChatMessageVisibleToViewer(msg, viewer, state.characters)
+    ),
+  };
+}
+
 export function buildDeltaContext(
   state: SessionState,
   options?: { sinceIndex?: number; maxMessages?: number }
@@ -269,7 +330,7 @@ export function buildDeltaContext(
   savedPercent: number;
 } {
   const sinceIndex = options?.sinceIndex ?? Math.max(0, state.chat.length - (options?.maxMessages ?? 10));
-  const deltaMessages = state.chat.slice(sinceIndex).filter((m) => !m.isPrivate);
+  const deltaMessages = state.chat.slice(sinceIndex).filter((m) => !isPrivateChatMessage(m));
   const activeLoc = state.locations.find((l) => l.id === state.stage.activeLocationId);
   const activeChars = state.characters.filter((c) => c.active);
   const activeMissions = sortMissions(state.missions).filter((m) => m.status === 'active');
@@ -790,6 +851,7 @@ export function applyStateAction(
         action.role === 'player' || action.role === 'npc'
           ? formatDirectSpeech(action.text, activeLoc?.kind)
           : { text: action.text.trim() };
+      const isPrivate = Boolean(action.isPrivate || action.role === 'whisper');
 
       const msg: ChatMessage = {
         id: createId('msg'),
@@ -799,12 +861,12 @@ export function applyStateAction(
         directSpeechVerb: formatted.directSpeechVerb,
         directSpeechQuote: formatted.directSpeechQuote,
         targetRecipient: action.targetRecipient,
-        isPrivate: action.isPrivate,
+        isPrivate,
         timestamp: now,
       };
 
       let nextTurns = base.turns;
-      if (base.turns.enabled && action.role === 'player' && !action.isPrivate) {
+      if (base.turns.enabled && action.role === 'player' && !isPrivate) {
         nextTurns = { ...base.turns, actionsUsed: base.turns.actionsUsed + 1 };
       }
 

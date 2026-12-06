@@ -10,7 +10,10 @@ interface StagePageProps {
 
 export function StagePage({ onNavigate }: StagePageProps) {
   const [audioEnabled, setAudioEnabled] = useState(true);
-  const { state, dispatch, error } = useSessionSync({ enableAudioPlayback: audioEnabled });
+  const { state, dispatch, error } = useSessionSync({
+    enableAudioPlayback: audioEnabled,
+    view: 'stage',
+  });
 
   useEffect(() => {
     if (!state) return;

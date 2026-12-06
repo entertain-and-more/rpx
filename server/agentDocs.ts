@@ -1,11 +1,13 @@
 import type { SessionState } from '../src/shared/types.ts';
 import { buildDeltaContext } from '../src/shared/engine.ts';
+import { isPythonRunnerEnabled } from './pythonRunner.ts';
 
 export function renderLlmsTxt(baseUrl: string, state: SessionState): string {
   const delta = buildDeltaContext(state);
+  const pyState = isPythonRunnerEnabled() ? 'aktiv (RPX_ENABLE_PYTHON_RUNNER=1)' : 'standardmäßig deaktiviert (HTTP 403 ohne RPX_ENABLE_PYTHON_RUNNER=1)';
   return `# RPX v2 — Chronik Studio
 
-> LLM-natives Tabletop-RPG-Regiepult mit synchronisierter Spielerbühne (/stage), Smartphone-Companion (/play), GM-Auth im LAN, Multi-Kampagnen-ZIP-Backup und lokaler Python-Visualisierungs-Sandbox.
+> LLM-natives Tabletop-RPG-Regiepult mit synchronisierter Spielerbühne (/stage), Smartphone-Companion (/play), Vertraulichkeitsfilter für private Flüsternachrichten, GM-Auth im LAN, Multi-Kampagnen-ZIP-Backup und Opt-in-Python-Visualisierungs-Runner.
 
 ## Aktive Session
 - Welt: ${state.world.name} (${state.world.subtitle})
@@ -13,18 +15,20 @@ export function renderLlmsTxt(baseUrl: string, state: SessionState): string {
 - Zeit im Spiel: ${state.world.inGameTime} (${state.stage.dayPhase})
 - Aktive Figuren: ${state.characters.filter((c) => c.active).map((c) => c.name).join(', ')}
 - Token-Ersparnis (Delta vs. Vollzustand): ~${delta.savedPercent}% (${delta.estimatedTokens} statt ${delta.fullHistoryTokens} Tokens)
+- Python-Runner-Status: ${pyState}
 
-## Authentifizierung
+## Authentifizierung & Vertraulichkeit
 - Lokaler Host (\`127.0.0.1\` / \`::1\`): Schreibende GM-Routen sind ohne Zusatzheader freigeschaltet (sofern nicht über Proxy weitergeleitet).
 - LAN / Remote-Agenten: Erfordern \`Authorization: Bearer <RPX_GM_TOKEN>\` (oder \`X-RPX-GM-Token\`).
+- Flüsternachrichten (\`isPrivate\` / \`whisper\`): \`GET /api/v1/state\`, \`POST /api/v1/play/action\` und WebSocket-\`state:sync\` filtern serverseitig je Rolle (GM sieht alle; authentifizierte Spieler per Player-Token nur eigene gesendete/empfangene; \`/stage\` & Unauthentifizierte sehen nur öffentliche Nachrichten).
 
 ## Einstiegspunkte für KI-Agenten
 - [Vollständiges Agenten-Playbook (SKILL.md)](${baseUrl}/SKILL.md): Alle API-Routen, deterministische Aktionen, Auth-Header, Kampagnen-Backup und Python-Beispiele.
 - [Kompakter Delta-Kontext (JSON & Markdown)](${baseUrl}/api/v1/context): Token-sparender Zustand für laufende Spielzüge.
-- [Vollständiger Spielzustand](${baseUrl}/api/v1/state): Kompletter SessionState inkl. Welt, Karte, Biograph-Dossiers, Items und Regel-Adaptern.
-- [KI-Status (Offline/Online)](${baseUrl}/api/v1/ai/status): Prüft konfigurierten Key und aktive Modellnamen.
+- [Vollständiger Spielzustand](${baseUrl}/api/v1/state): Rollengefilterter SessionState inkl. Welt, Karte, Biograph-Dossiers, Items und Regel-Adaptern.
+- [KI-Status (Offline/Online)](${baseUrl}/api/v1/ai/status): Prüft konfigurierten Key und aktive Modellnamen (immer HTTP 200).
 - [Deterministische Aktions-API](${baseUrl}/api/v1/actions): Zustand atomar verändern (Würfel, Kampf-/Zeit-Simulation, HP, Unikat-Items, Orte, Licht, Missionen, Abstimmungen).
-- [Lokale Python-Visualisierungs-Sandbox](${baseUrl}/api/v1/python/run): Python-3-Skripte sicher ausführen (Windows/macOS/Linux) und erzeugte SVG/HTML-Grafiken sofort auf die Spielerbühne senden.
+- [Opt-in-Python-Visualisierungs-Runner](${baseUrl}/api/v1/python/run): Aktuell ${pyState}; läuft unter Serverkontorechten ohne OS-Isolation (nur für vertrauenswürdige GM-Eingaben).
 - [Live-Visualisierung / Widget-Bühne](${baseUrl}/api/v1/stage/widgets): Fertige HTML-, SVG- oder Bild-Visualisierungen direkt auf die Spielerbühne pushen.
 - [Kampagnen & ZIP-Export/Import](${baseUrl}/api/v1/campaigns): Mehrere Kampagnen verwalten sowie portables ZIP-Backup (\`rpx-chronik-bundle-v2\`) exportieren/importieren.
 - [Workspace-Dateizugriff](${baseUrl}/api/v1/workspace/files): Strukturierte Notiz- und Handout-Dateien lesen und schreiben.
@@ -90,9 +94,9 @@ Weitere Aktionen: \`location.enter\`, \`stage.setLightEffect\`, \`stage.setDayPh
 
 ---
 
-## 3. Lokale Python-Visualisierungs-Sandbox (\`POST /api/v1/python/run\`) & Widgets
+## 3. Opt-in Python-Visualisierungs-Runner (\`POST /api/v1/python/run\`) & Widgets
 
-Cross-platform Python-3-Sandbox (Windows, macOS, Linux; AST-geprüft mit Read-Only-\`SESSION\`-Kontext):
+Standardmäßig aus Sicherheitsgründen **deaktiviert (\`HTTP 403 python_runner_disabled\`)**, da AST-Allowlist und \`python -I\` keine OS-/Container-Isolation ersetzen (Skripte laufen mit Serverkontorechten). Nur bei explizitem Server-Opt-in \`RPX_ENABLE_PYTHON_RUNNER=1\` für vertrauenswürdige Spielleiter-Eingaben nutzbar:
 
 \`\`\`bash
 curl -X POST "${baseUrl}/api/v1/python/run" \\
@@ -128,7 +132,7 @@ Alternativ fertiges HTML/SVG per \`POST ${baseUrl}/api/v1/stage/widgets\` senden
 ## 5. Offline-Betrieb & KI-Status
 
 - \`GET ${baseUrl}/api/v1/ai/status\`: Liefert \`{ available, offlineMode, provider, models, hint }\`.
-- Ohne \`GEMINI_API_KEY\` liefern \`/api/v1/ai/{turn,biograph,widget,tts,transcribe}\` sauber HTTP \`503\` mit \`{ ok: false, available: false, offlineMode: true, hint }\` statt unkontrolliertem \`502\`; \`POST /api/v1/ai/listen\` mit Texteingabe sichert das Transkript regulär (\`200\`).
+- Ohne \`GEMINI_API_KEY\` liefern Gemini-abhängige Routen \`/api/v1/ai/{turn,biograph,widget,tts,transcribe}\` sowie Audio-STT auf \`/api/v1/ai/listen\` (\`audioBase64\`) sauber HTTP \`503\` mit \`{ ok: false, available: false, offlineMode: true, hint }\` statt unkontrolliertem \`502\`; Status-Endpunkte (\`GET /api/v1/ai/status\`, \`GET /api/v1/gm/status\`) sowie \`POST /api/v1/ai/listen\` mit Texteingabe (\`text\`) antworten weiter regulär mit HTTP \`200\`.
 
 ---
 

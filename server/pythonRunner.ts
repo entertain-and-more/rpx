@@ -1,7 +1,35 @@
+/**
+ * Python 3 visualization helper with AST allowlisting, isolated interpreter
+ * mode (-I), minimal environment forwarding, and a 4s execution timeout.
+ *
+ * Security boundary: this is NOT an OS-level or container sandbox; executed
+ * Python runs with the OS privileges of the server process. Execution is
+ * therefore disabled by default and requires explicit opt-in via
+ * `RPX_ENABLE_PYTHON_RUNNER=1` strictly in trusted GM environments.
+ */
 import { spawn } from 'child_process';
 import os from 'os';
 import type { SessionState } from '../src/shared/types.ts';
 import { sanitizeWidgetContent } from '../src/shared/engine.ts';
+
+export const RPX_ENABLE_PYTHON_RUNNER_ENV = 'RPX_ENABLE_PYTHON_RUNNER';
+
+export class PythonRunnerDisabledError extends Error {
+  readonly code = 'python_runner_disabled';
+
+  constructor(
+    message = 'Serverseitige Python-Ausführung ist standardmäßig deaktiviert. Setze RPX_ENABLE_PYTHON_RUNNER=1 nur in vertrauenswürdigen Spielleiter-Umgebungen (Skripte laufen ohne OS-Sandbox unter dem Serverkonto).'
+  ) {
+    super(message);
+    this.name = 'PythonRunnerDisabledError';
+  }
+}
+
+export function isPythonRunnerEnabled(
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  return env[RPX_ENABLE_PYTHON_RUNNER_ENV]?.trim() === '1';
+}
 
 export interface PythonRunResult {
   ok: boolean;
@@ -454,6 +482,9 @@ export async function runSandboxedPython(
   code: string,
   state?: SessionState
 ): Promise<PythonRunResult> {
+  if (!isPythonRunnerEnabled()) {
+    throw new PythonRunnerDisabledError();
+  }
   const startedAt = Date.now();
   const trimmedCode = typeof code === 'string' ? code.trim() : '';
   if (!trimmedCode) {
