@@ -1,4 +1,4 @@
-# Support — RPX Pro
+# Support — RPX v2 (Chronik Studio)
 
 [English version below](#english)
 
@@ -6,64 +6,59 @@
 
 ## Deutsch
 
-Vielen Dank, dass Sie **RPX Pro** (RolePlay Xtreme Professional Edition) nutzen!
+Vielen Dank, dass du **RPX v2 (Chronik Studio)** nutzt!
 
-RPX Pro ist eine freie, quelloffene Desktop-Software unter der MIT-Lizenz zur Spielleitung von Pen-&-Paper-Rollenspielen. Die Anwendung arbeitet standardmäßig vollständig lokal („Local-First" / Offline-Betrieb) und überträgt keine personenbezogenen Daten an externe Server.
+RPX v2 ist eine freie, quelloffene Local-First-Workstation unter der MIT-Lizenz für Pen-&-Paper-Rollenspiele mit Spielleiter-Regiepult (`/`), Beamer-Bühne (`/stage`), Smartphone-Companion (`/play`), Python-Sandbox und Multi-Kampagnen-ZIP-Backups.
 
-### 1. Hilfe & Problembehebung
+### 1. Hilfe & Dokumentation
 
-- **Dokumentation:** Ausführliche Dokumentation und Anleitungen finden Sie in der [README.md](README.md) und [README_de.md](README_de.md).
-- **Fehlerberichte & Funktionswünsche:** Bitte erstellen Sie ein Issue im offiziellen GitHub-Repository:  
-  👉 **[GitHub Issue Tracker](https://github.com/entertain-and-more/rpx/issues)**
-- **Sicherheitsfragen:** Richtlinien zur Meldung von Sicherheitslücken finden Sie in [SECURITY.md](SECURITY.md).
+- **Hauptdokumentation:** Ausführliche Anleitungen findest du in [README.md](README.md) und [README_de.md](README_de.md).
+- **Agenten- & API-Referenz:** [SKILL.md](SKILL.md) und [llms.txt](llms.txt).
+- **Frühere Desktop-Version (`v1.0.0`):** Die archivierte PySide6-Version liegt unverändert auf dem Branch [`archive/v1-desktop`](https://github.com/entertain-and-more/rpx/tree/archive/v1-desktop) und unter Release [`v1.0.0`](https://github.com/entertain-and-more/rpx/releases/tag/v1.0.0).
+- **Fehler & Ideen:** Bitte erstelle ein Issue im [GitHub Issue Tracker](https://github.com/entertain-and-more/rpx/issues).
+- **Sicherheitshinweise:** Vertrauliche Meldungen bitte gemäß [SECURITY.md](SECURITY.md) einreichen.
 
 ### 2. Häufige Fragen (FAQ)
 
-- **Werden meine Kampagnen- und Charakterdaten in die Cloud hochgeladen?**  
-  Nein. Sämtliche Welten, Karten, Charaktere, Notizen und Spielstände werden ausschließlich lokal auf Ihrem Computer im Standardverzeichnis für Anwendungsdaten gespeichert.
-- **Benötigt RPX Pro eine aktive Internetverbindung?**  
-  Nein. RPX Pro ist vollkommen offline-fähig. Eine Internetverbindung wird lediglich für optionale externe Werkzeuge oder das Herunterladen von Updates benötigt.
-- **Wie funktioniert der Spieler-Bildschirm auf dem zweiten Monitor?**  
-  Schließen Sie einen zweiten Monitor an und öffnen Sie den Spieler-Bildschirm über das Menü oder die Schaltfläche. Das Fenster kann auf den zweiten Bildschirm maximiert werden, während Sie auf dem Hauptbildschirm die Spielleitung steuern.
-- **Unterstützt RPX Pro benutzerdefinierte Regelwerke?**  
-  Ja. Neben den integrierten Vorlagen (D&D 5e SRD, DSA 5 abstrahiert, Generisches Fantasy) können Sie eigene Regelwerke im JSON-Format importieren und anpassen.
+- **Funktioniert RPX v2 komplett ohne `GEMINI_API_KEY`?**
+  Ja. Im Offline-Modus laufen Weltkarte, Charakter-Album, Würfel, Kampf-/Reisesimulation, Mischpult inkl. eigener MP3/WAV-Uploads, die lokale Python-Sandbox, Multi-Kampagnen, SHA-256-ZIP-Backups, `/stage` und `/play` vollständig lokal. Für externe Web-LLMs steht unter *KI & Schnittstelle* ein 1-Klick-Copy-Paste-Prompt bereit.
+- **Warum fragt ein Tablet oder Handy im WLAN nach einem GM-Token?**
+  Direkt auf dem Host (`http://127.0.0.1:3000`) ist das Regiepult automatisch freigeschaltet. Über das LAN (`0.0.0.0:3000`) schützt das GM-Token schreibende Spielleiter-Routen vor unbefugtem Zugriff durch Spieler. Spieler selbst nutzen einfach `/play` (optional per Charakter-PIN geschützt) oder `/stage`.
+- **Wie erstelle ich eine tragbare Sicherung einer Kampagne?**
+  Unter *Welt & Karte* -> *Kampagnen-Verwaltung & Portables ZIP-Backup* auf **ZIP exportieren** klicken. Die erzeugte `.zip`-Datei enthält ein SHA-256-verifiziertes `manifest.json`, `session.json`, Welt-Archive, Workspace-Notizen und hochgeladene Audiodateien.
 
 ### 3. Systemvoraussetzungen
 
-- **Betriebssystem:** Windows 10 Version 1809 (Build 17763) oder höher / Windows 11 (64-Bit x64)
-- **Arbeitsspeicher:** Mindestens 4 GB RAM (8 GB empfohlen für große Karten und Soundboards)
-- **Festplattenspeicher:** Ca. 250 MB freier Speicherplatz für die Anwendung und Kampagnendaten
-- **Bildschirmauflösung:** Mindestens 1366 × 768 Pixel (Full HD 1920 × 1080 empfohlen)
+- **Laufzeit:** Node.js `>= 20` oder Bun `>= 1.3` (Windows-1-Klick-Start via `START_RPX.bat` bzw. `START.bat`)
+- **Optional:** Python `>= 3.10` für die lokale Visualisierungs-Sandbox (Windows/macOS/Linux; konfigurierbar via `PYTHON_BIN`)
+- **Optional:** `GEMINI_API_KEY` in `.env` für eingebaute KI-Züge, TTS/STT und KI-Widgets
 
 ---
 
+<a id="english"></a>
 ## English
 
-Thank you for using **RPX Pro** (RolePlay Xtreme Professional Edition)!
+Thank you for using **RPX v2 (Chronik Studio)**!
 
-RPX Pro is a free and open-source desktop application released under the MIT License for game mastering tabletop pen-and-paper role-playing games. The software operates entirely locally by default ("Local-First" / Offline Mode) and does not transmit any personal data to external servers.
+RPX v2 is an MIT-licensed, local-first tabletop RPG workstation combining a GM studio (`/`), second-screen player stage (`/stage`), smartphone companion (`/play`), local Python sandbox, and verified multi-campaign ZIP backups.
 
-### 1. Help & Troubleshooting
+### 1. Help & Documentation
 
-- **Documentation:** Detailed guides and architecture documentation are available in [README.md](README.md) and [README_de.md](README_de.md).
-- **Bug Reports & Feature Requests:** Please file an issue on the official GitHub repository:  
-  👉 **[GitHub Issue Tracker](https://github.com/entertain-and-more/rpx/issues)**
-- **Security Inquiries:** Information regarding vulnerability disclosure is available in [SECURITY.md](SECURITY.md).
+- **Main Documentation:** [README.md](README.md) (EN) and [README_de.md](README_de.md) (DE).
+- **Agent & API Reference:** [SKILL.md](SKILL.md) and [llms.txt](llms.txt).
+- **Legacy Desktop (`v1.0.0`):** Preserved on branch [`archive/v1-desktop`](https://github.com/entertain-and-more/rpx/tree/archive/v1-desktop) and release [`v1.0.0`](https://github.com/entertain-and-more/rpx/releases/tag/v1.0.0).
+- **Bugs & Feature Requests:** Open an issue on the [GitHub Issue Tracker](https://github.com/entertain-and-more/rpx/issues).
+- **Security:** See [SECURITY.md](SECURITY.md) for private disclosure channels.
 
-### 2. Frequently Asked Questions (FAQ)
+### 2. FAQ
 
-- **Are campaign and character data uploaded to the cloud?**  
-  No. All worlds, maps, characters, notes, and game sessions are stored strictly locally on your computer in your standard application data folder.
-- **Does RPX Pro require an internet connection?**  
-  No. RPX Pro is completely offline-capable. An internet connection is only needed for optional external tooling or downloading updates.
-- **How does the secondary player monitor work?**  
-  Connect a second display and open the player screen via the menu or toolbar. The window can be placed and maximized on the secondary screen while you retain full GM controls on your primary screen.
-- **Can I use custom rulesets?**  
-  Yes. In addition to the built-in templates (D&D 5e SRD, DSA 5 abstracted, Generic Fantasy), custom rulesets can be imported and edited in JSON format.
+- **Does RPX v2 work without a `GEMINI_API_KEY`?**
+  Yes. Maps, character dossiers, dice rolling, combat/travel simulation, audio mixing & uploads, Python visualization sandbox, multi-campaign management, ZIP backup export/import, `/stage`, `/play`, and one-click Copy-Paste Delta prompts for external LLMs all work offline locally.
+- **Why do LAN devices ask for a GM token when opening `/`?**
+  Direct `127.0.0.1` loopback access works out of the box, whereas LAN clients opening the GM console must authenticate with the private GM token printed at startup (or copied from *KI & Schnittstelle* on the host). Players connect to `/play` with per-character PINs or watch `/stage`.
 
-### 3. System Requirements
+### 3. Requirements
 
-- **Operating System:** Windows 10 Version 1809 (Build 17763) or higher / Windows 11 (64-bit x64)
-- **Memory (RAM):** Minimum 4 GB RAM (8 GB recommended for large maps and audio)
-- **Disk Space:** Approximately 250 MB free disk space for application and campaign data
-- **Display Resolution:** Minimum 1366 × 768 pixels (Full HD 1920 × 1080 recommended)
+- **Runtime:** Node.js `>= 20` or Bun `>= 1.3` (Windows one-click launch via `START_RPX.bat` / `START.bat`)
+- **Optional:** Python `>= 3.10` for the visualization sandbox (Windows/macOS/Linux; override via `PYTHON_BIN`)
+- **Optional:** `GEMINI_API_KEY` in `.env` if you want built-in Gemini AI turns, voice TTS/STT, or AI widget generation

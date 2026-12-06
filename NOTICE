@@ -1,9 +1,12 @@
-RPX Pro (RolePlay Xtreme Professional Edition)
+RPX v2 — Chronik Studio (RolePlay Xtreme Edition)
 Copyright (c) 2026 Lukas Geiger
 
 This product includes software developed by Lukas Geiger as part of the
 entertain-and-more gaming organization (https://github.com/entertain-and-more)
-and the open-bricks open-source software ecosystem (https://github.com/open-bricks).
+and the open201miles open-source software collective (https://github.com/open201miles).
+
+Legacy RPX Pro v1 (PySide6 Desktop 1.0.0) source code and release remain
+archived at branch `archive/v1-desktop` and release tag `v1.0.0`.
 
 Licensed under the MIT License. See LICENSE for details.
 Third-party dependency licenses and transparency inventory are documented in

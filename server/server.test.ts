@@ -1,0 +1,774 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { WebSocket } from 'ws';
+import { startServer, type ChronikServerInstance } from '../server.ts';
+import { createSeedState } from '../src/shared/seed.ts';
+import { clearGmSessionCookies, setPinStoreDir } from './auth.ts';
+import { getAiStatus, getGeminiModels, isAiConfigured } from './gemini.ts';
+import { buildSafePythonEnv, resolvePythonCandidates, runSandboxedPython } from './pythonRunner.ts';
+import {
+  createCampaign,
+  deleteCampaign,
+  exportCampaignZip,
+  importCampaignZip,
+  listCampaigns,
+  loadPersistedState,
+  renameCampaign,
+  savePersistedState,
+  switchCampaign,
+  writeWorkspaceFile,
+  readWorkspaceFile,
+} from './store.ts';
+import { createZipBuffer, extractVerifiedZipBuffer } from './zipBundle.ts';
+
+function withIsolatedEnv<T>(
+  overrides: Record<string, string | undefined>,
+  fn: (tmpDir: string) => Promise<T> | T
+): Promise<T> {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rpx-v2-test-'));
+  const envKeys = [
+    'RPX_DATA_DIR',
+    'RPX_GM_TOKEN',
+    'RPX_GM_REQUIRE_TOKEN_ON_LOOPBACK',
+    'GEMINI_API_KEY',
+    'RPX_GEMINI_MODEL',
+    'RPX_GEMINI_IMAGE_MODEL',
+    'RPX_GEMINI_TTS_MODEL',
+    'RPX_GEMINI_TRANSCRIBE_MODEL',
+    'PYTHON_BIN',
+    ...Object.keys(overrides),
+  ];
+  const prev = new Map<string, string | undefined>();
+  for (const k of envKeys) {
+    prev.set(k, process.env[k]);
+  }
+
+  process.env.RPX_DATA_DIR = tmpDir;
+  for (const [k, v] of Object.entries(overrides)) {
+    if (v === undefined) {
+      delete process.env[k];
+    } else {
+      process.env[k] = v;
+    }
+  }
+  setPinStoreDir(null);
+  clearGmSessionCookies();
+
+  const cleanup = () => {
+    setPinStoreDir(null);
+    clearGmSessionCookies();
+    for (const [k, v] of prev.entries()) {
+      if (v === undefined) {
+        delete process.env[k];
+      } else {
+        process.env[k] = v;
+      }
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  };
+
+  return Promise.resolve()
+    .then(() => fn(tmpDir))
+    .finally(cleanup);
+}
+
+async function withServer(
+  overrides: Record<string, string | undefined>,
+  fn: (ctx: { inst: ChronikServerInstance; baseUrl: string; tmpDir: string }) => Promise<void>
+): Promise<void> {
+  await withIsolatedEnv(overrides, async (tmpDir) => {
+    const inst = await startServer({ port: 0, host: '127.0.0.1', withVite: false });
+    const baseUrl = `http://127.0.0.1:${inst.port}`;
+    try {
+      await fn({ inst, baseUrl, tmpDir });
+    } finally {
+      await inst.close();
+    }
+  });
+}
+
+function connectWsAndWaitSync(
+  wsUrl: string,
+  headers?: Record<string, string>
+): Promise<{
+  ws: WebSocket;
+  nextMessage: () => Promise<Record<string, unknown>>;
+}> {
+  return new Promise((resolve, reject) => {
+    const queue: Array<Record<string, unknown>> = [];
+    const waiters: Array<(msg: Record<string, unknown>) => void> = [];
+    const ws = new WebSocket(wsUrl, { headers });
+    let opened = false;
+
+    const timer = setTimeout(() => {
+      try {
+        ws.terminate();
+      } catch {
+        // Ignore timeout termination errors
+      }
+      reject(new Error('WebSocket connection timed out'));
+    }, 5000);
+
+    ws.on('error', (err) => {
+      if (!opened) {
+        clearTimeout(timer);
+        reject(err);
+      }
+    });
+
+    ws.on('message', (raw) => {
+      const parsed = JSON.parse(raw.toString()) as Record<string, unknown>;
+      const waiter = waiters.shift();
+      if (waiter) {
+        waiter(parsed);
+      } else {
+        queue.push(parsed);
+      }
+    });
+
+    const nextMessage = () =>
+      new Promise<Record<string, unknown>>((res, rej) => {
+        if (queue.length > 0) {
+          res(queue.shift()!);
+          return;
+        }
+        const t = setTimeout(() => rej(new Error('Timed out waiting for WS message')), 4000);
+        waiters.push((msg) => {
+          clearTimeout(t);
+          res(msg);
+        });
+      });
+
+    ws.on('open', async () => {
+      opened = true;
+      clearTimeout(timer);
+      try {
+        const first = await nextMessage();
+        assert.equal(first.type, 'state:sync');
+        resolve({ ws, nextMessage });
+      } catch (err) {
+        reject(err);
+      }
+    });
+  });
+}
+
+// ============================================================================
+// A1: Cross-Platform Python Resolution, Minimal Env & Sandbox Security
+// ============================================================================
+
+test('A1: resolvePythonCandidates supports Windows, POSIX, and PYTHON_BIN without hardcoded POSIX-only path', () => {
+  const win = resolvePythonCandidates(undefined, 'win32');
+  assert.deepEqual(
+    win.map((c) => `${c.command}${c.prefixArgs.length ? ' ' + c.prefixArgs.join(' ') : ''}`),
+    ['python', 'py -3', 'python3']
+  );
+
+  const mac = resolvePythonCandidates(undefined, 'darwin');
+  assert.equal(mac[0].command, 'python3');
+
+  const custom = resolvePythonCandidates('C:\\CustomPython\\python.exe', 'win32');
+  assert.deepEqual(custom, [{ command: 'C:\\CustomPython\\python.exe', prefixArgs: [] }]);
+
+  const safeEnv = buildSafePythonEnv({
+    PATH: 'C:\\Python312',
+    SystemRoot: 'C:\\Windows',
+    GEMINI_API_KEY: 'secret-gemini-key',
+    RPX_GM_TOKEN: 'secret-gm-token',
+  } as unknown as NodeJS.ProcessEnv);
+  assert.equal(safeEnv.PATH, 'C:\\Python312');
+  assert.equal(safeEnv.SystemRoot, 'C:\\Windows');
+  assert.equal('GEMINI_API_KEY' in safeEnv, false);
+  assert.equal('RPX_GM_TOKEN' in safeEnv, false);
+});
+
+test('A1: runSandboxedPython preserves UTF-8 umlauts cross-platform', async () => {
+  const state = createSeedState();
+  const res = await runSandboxedPython(
+    `world = SESSION["world"]["name"]\nOUTPUT_HTML = f"<div data-world='{world}'>Größe prüfen: äöüßÄÖÜ</div>"`,
+    state
+  );
+  assert.equal(res.ok, true);
+  assert.equal(res.kind, 'html');
+  assert.ok(res.content.includes('Nebelmark'));
+  assert.ok(res.content.includes('äöüßÄÖÜ'));
+});
+
+test('A1: runSandboxedPython blocks unsafe imports and file I/O', async () => {
+  const state = createSeedState();
+  await assert.rejects(() => runSandboxedPython('import subprocess', state), /nicht erlaubt/i);
+  await assert.rejects(() => runSandboxedPython('open("x.txt", "w")', state), /nicht erlaubt/i);
+});
+
+// ============================================================================
+// A2: LAN GM/Admin Auth Gate (HTTP + WebSocket + Player PIN Separation)
+// ============================================================================
+
+test('A2: LAN HTTP routes reject unauthenticated GM access with 401 and accept Cookie/Bearer login', async () => {
+  await withServer(
+    {
+      RPX_GM_TOKEN: 'rpx-test-gm-token-0123456789abcdef',
+      GEMINI_API_KEY: undefined,
+    },
+    async ({ inst, baseUrl }) => {
+      const lanHeaders = {
+        'x-forwarded-for': '203.0.113.55',
+      };
+
+      // 1. Status reflects unauthorized on LAN and hides gmToken; authorized on loopback
+      const lanStatusRes = await fetch(`${baseUrl}/api/v1/gm/status`, { headers: lanHeaders });
+      assert.equal(lanStatusRes.status, 200);
+      const lanStatus = (await lanStatusRes.json()) as Record<string, unknown>;
+      assert.equal(lanStatus.authorized, false);
+      assert.equal(lanStatus.isLoopback, false);
+      assert.equal('gmToken' in lanStatus, false);
+
+      const localStatusRes = await fetch(`${baseUrl}/api/v1/gm/status`);
+      assert.equal(localStatusRes.status, 200);
+      const localStatus = (await localStatusRes.json()) as Record<string, unknown>;
+      assert.equal(localStatus.authorized, true);
+      assert.equal(localStatus.isLoopback, true);
+      assert.equal(localStatus.gmToken, inst.gmToken);
+
+      // 2. Public read routes remain readable for /stage and /play
+      const stateRes = await fetch(`${baseUrl}/api/v1/state`, { headers: lanHeaders });
+      assert.equal(stateRes.status, 200);
+
+      // 3. Unauthenticated mutating/privileged LAN requests must fail with 401
+      const protectedCalls: Array<[string, RequestInit]> = [
+        [
+          '/api/v1/actions',
+          {
+            method: 'POST',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ type: 'chat.post', speaker: 'X', role: 'gm', text: 'Nope' }),
+          },
+        ],
+        [
+          '/api/v1/sfx',
+          {
+            method: 'POST',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ soundId: 'sfx_dice' }),
+          },
+        ],
+        [
+          '/api/v1/python/run',
+          {
+            method: 'POST',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ title: 'T', code: 'print("<div>x</div>")' }),
+          },
+        ],
+        [
+          '/api/v1/stage/widgets',
+          {
+            method: 'POST',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ title: 'W', kind: 'svg', content: '<svg></svg>' }),
+          },
+        ],
+        ['/api/v1/session/reset', { method: 'POST', headers: lanHeaders }],
+        [
+          '/api/v1/characters/char_karin/pin',
+          {
+            method: 'POST',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ pin: '1234' }),
+          },
+        ],
+        ['/api/v1/workspace/files', { method: 'GET', headers: lanHeaders }],
+        [
+          '/api/v1/workspace/files/hacker.md',
+          {
+            method: 'PUT',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ content: 'bad' }),
+          },
+        ],
+        [
+          '/api/v1/uploads/audio',
+          {
+            method: 'POST',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ mimeType: 'audio/wav', dataBase64: 'UklGRg==' }),
+          },
+        ],
+        ['/api/v1/worlds/snapshot', { method: 'POST', headers: lanHeaders }],
+        [
+          '/api/v1/campaigns',
+          {
+            method: 'POST',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ name: 'Rogue' }),
+          },
+        ],
+        ['/api/v1/campaigns/export', { method: 'GET', headers: lanHeaders }],
+        [
+          '/api/v1/campaigns/import',
+          {
+            method: 'POST',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ zipBase64: 'UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==' }),
+          },
+        ],
+        [
+          '/api/v1/ai/turn',
+          {
+            method: 'POST',
+            headers: { ...lanHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ agent: 'gm', instruction: 'hi' }),
+          },
+        ],
+      ];
+
+      for (const [route, init] of protectedCalls) {
+        const res = await fetch(`${baseUrl}${route}`, init);
+        assert.equal(res.status, 401, `Expected 401 for unauthenticated LAN ${init.method} ${route}`);
+        const body = (await res.json()) as { code?: string };
+        assert.equal(body.code, 'gm_auth_required');
+      }
+
+      // 4. Cookie login + Bearer token + Logout lifecycle on LAN
+      const badLoginRes = await fetch(`${baseUrl}/api/v1/gm/auth`, {
+        method: 'POST',
+        headers: { ...lanHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ token: 'wrong-token' }),
+      });
+      assert.equal(badLoginRes.status, 401);
+
+      const loginRes = await fetch(`${baseUrl}/api/v1/gm/auth`, {
+        method: 'POST',
+        headers: { ...lanHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ token: inst.gmToken }),
+      });
+      assert.equal(loginRes.status, 200);
+      const setCookie = loginRes.headers.get('set-cookie') ?? '';
+      const cookiePair = setCookie.split(';')[0];
+      assert.ok(cookiePair.startsWith('rpx_gm_session='));
+
+      const cookieActionRes = await fetch(`${baseUrl}/api/v1/actions`, {
+        method: 'POST',
+        headers: { ...lanHeaders, cookie: cookiePair, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'chat.post',
+          speaker: 'GM',
+          role: 'gm',
+          text: 'ViaCookie',
+        }),
+      });
+      assert.equal(cookieActionRes.status, 200);
+
+      await fetch(`${baseUrl}/api/v1/gm/logout`, {
+        method: 'POST',
+        headers: { ...lanHeaders, cookie: cookiePair },
+      });
+      const revokedRes = await fetch(`${baseUrl}/api/v1/actions`, {
+        method: 'POST',
+        headers: { ...lanHeaders, cookie: cookiePair, 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'chat.post', speaker: 'GM', role: 'gm', text: 'AfterLogout' }),
+      });
+      assert.equal(revokedRes.status, 401);
+
+      // 5. Bearer token authorizes LAN widget & workspace mutations cleanly
+      const widgetRes = await fetch(`${baseUrl}/api/v1/stage/widgets`, {
+        method: 'POST',
+        headers: {
+          ...lanHeaders,
+          authorization: `Bearer ${inst.gmToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'LAN Widget Check',
+          kind: 'svg',
+          content: '<svg viewBox="0 0 100 40"><text x="5" y="20">OK</text></svg>',
+        }),
+      });
+      assert.equal(widgetRes.status, 201);
+    }
+  );
+});
+
+test('A2: WebSocket enforces GM auth on action/sfx frames and allows after gm:auth', async () => {
+  await withServer(
+    {
+      RPX_GM_TOKEN: 'rpx-ws-test-token-0123456789abcdef',
+      GEMINI_API_KEY: undefined,
+    },
+    async ({ inst }) => {
+      const lanHeaders = { 'x-forwarded-for': '203.0.113.55' };
+      const wsConn = await connectWsAndWaitSync(`ws://127.0.0.1:${inst.port}/ws`, lanHeaders);
+      try {
+        wsConn.ws.send(
+          JSON.stringify({
+            type: 'action',
+            action: { type: 'chat.post', speaker: 'Intruder', role: 'gm', text: 'ShouldNotPersist' },
+          })
+        );
+        const errFrame = await wsConn.nextMessage();
+        assert.equal(errFrame.type, 'auth:error');
+        assert.equal(errFrame.code, 'gm_auth_required');
+        assert.equal(
+          inst.getState().chat.some((m) => m.text === 'ShouldNotPersist'),
+          false
+        );
+
+        wsConn.ws.send(JSON.stringify({ type: 'sfx:trigger', soundId: 'sfx_dice' }));
+        const sfxErr = await wsConn.nextMessage();
+        assert.equal(sfxErr.type, 'auth:error');
+
+        wsConn.ws.send(JSON.stringify({ type: 'gm:auth', token: 'wrong-token' }));
+        const badAuth = await wsConn.nextMessage();
+        assert.equal(badAuth.type, 'auth:error');
+        assert.equal(badAuth.code, 'gm_auth_invalid');
+
+        wsConn.ws.send(JSON.stringify({ type: 'gm:auth', token: inst.gmToken }));
+        const okAuth = await wsConn.nextMessage();
+        assert.equal(okAuth.type, 'auth:ok');
+
+        wsConn.ws.send(
+          JSON.stringify({
+            type: 'action',
+            action: { type: 'chat.post', speaker: 'GM', role: 'gm', text: 'AuthorizedViaWs' },
+          })
+        );
+        const synced = await wsConn.nextMessage();
+        assert.equal(synced.type, 'state:sync');
+        assert.equal(
+          inst.getState().chat.some((m) => m.text === 'AuthorizedViaWs'),
+          true
+        );
+      } finally {
+        wsConn.ws.terminate();
+      }
+    }
+  );
+});
+
+test('A2: Player Companion (/play) uses per-character PIN Bearer token independently of GM token', async () => {
+  await withServer(
+    {
+      RPX_GM_TOKEN: 'rpx-play-pin-gm-token-0123456789',
+      GEMINI_API_KEY: undefined,
+    },
+    async ({ inst, baseUrl }) => {
+      const lanHeaders = { 'x-forwarded-for': '203.0.113.77' };
+
+      const setPinRes = await fetch(`${baseUrl}/api/v1/characters/char_karin/pin`, {
+        method: 'POST',
+        headers: {
+          ...lanHeaders,
+          authorization: `Bearer ${inst.gmToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ pin: '4829' }),
+      });
+      assert.equal(setPinRes.status, 200);
+
+      const unauthPlayRes = await fetch(`${baseUrl}/api/v1/play/action`, {
+        method: 'POST',
+        headers: { ...lanHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          characterId: 'char_karin',
+          action: { type: 'chat.post', speaker: 'Karin Voss', role: 'whisper', text: 'NoToken' },
+        }),
+      });
+      assert.equal(unauthPlayRes.status, 401);
+
+      const badPinPlay = await fetch(`${baseUrl}/api/v1/play/auth`, {
+        method: 'POST',
+        headers: { ...lanHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ characterId: 'char_karin', pin: '0000' }),
+      });
+      assert.equal(badPinPlay.status, 401);
+
+      const goodPinPlay = await fetch(`${baseUrl}/api/v1/play/auth`, {
+        method: 'POST',
+        headers: { ...lanHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ characterId: 'char_karin', pin: '4829' }),
+      });
+      assert.equal(goodPinPlay.status, 200);
+      const { token: playerToken } = (await goodPinPlay.json()) as { token: string };
+
+      const authedPlayRes = await fetch(`${baseUrl}/api/v1/play/action`, {
+        method: 'POST',
+        headers: {
+          ...lanHeaders,
+          authorization: `Bearer ${playerToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          characterId: 'char_karin',
+          action: { type: 'chat.post', speaker: 'Karin Voss', role: 'whisper', text: 'PlayerOK' },
+        }),
+      });
+      assert.equal(authedPlayRes.status, 200);
+      assert.equal(
+        inst.getState().chat.some((m) => m.text === 'PlayerOK'),
+        true
+      );
+    }
+  );
+});
+
+// ============================================================================
+// A3: Atomic Writes, Corrupt Recovery, Multi-Campaign & Verified ZIP Bundles
+// ============================================================================
+
+test('A3: corrupt session.json recovers from .bak into quarantine without silent seed reset', async () => {
+  await withIsolatedEnv({}, (tmpDir) => {
+    const initial = loadPersistedState();
+    const modified = {
+      ...initial,
+      version: 9,
+      world: { ...initial.world, name: 'Freihafen-Chronik' },
+    };
+    savePersistedState(modified);
+
+    // Second save creates session.json.bak from version 9
+    const v10 = { ...modified, version: 10, world: { ...modified.world, subtitle: 'Akt II' } };
+    savePersistedState(v10);
+
+    const campDir = path.join(tmpDir, 'campaigns', 'camp_default');
+    const sessionPath = path.join(campDir, 'session.json');
+    const bakPath = path.join(campDir, 'session.json.bak');
+    assert.equal(fs.existsSync(sessionPath), true);
+    assert.equal(fs.existsSync(bakPath), true);
+
+    // Ensure no leftover .tmp files exist
+    assert.equal(
+      fs.readdirSync(campDir).some((n) => n.includes('.tmp.')),
+      false
+    );
+
+    // Corrupt primary session.json
+    fs.writeFileSync(sessionPath, '{ "broken": true, ', 'utf-8');
+
+    const recovered = loadPersistedState();
+    assert.equal(recovered.world.name, 'Freihafen-Chronik');
+    assert.ok(recovered.chat.some((m) => m.text.includes('.bak-Sicherung')));
+
+    const backupsDir = path.join(tmpDir, 'backups');
+    const quarantineFiles = fs.readdirSync(backupsDir);
+    assert.ok(quarantineFiles.some((f) => f.startsWith('corrupt_camp_default_')));
+  });
+});
+
+test('A3: Multi-campaign creation/switching/deletion and portable ZIP export/import + Zip-Slip rejection', async () => {
+  await withIsolatedEnv({}, () => {
+    const baseState = loadPersistedState();
+    writeWorkspaceFile('quest_notes.md', '# Geheimer Keller\nSchlüssel im Brunnen.');
+
+    // Create cloned campaign and fresh seed campaign
+    const cloned = createCampaign({
+      name: 'Samstags-Klon',
+      mode: 'clone',
+      currentState: {
+        ...baseState,
+        world: { ...baseState.world, name: 'Nebelmark Spezial' },
+      },
+      activate: true,
+    });
+    assert.equal(cloned.state.world.name, 'Nebelmark Spezial');
+    assert.ok(readWorkspaceFile('quest_notes.md').includes('Brunnen'));
+
+    const fresh = createCampaign({ name: 'Sonntags-Runde', mode: 'seed', activate: true });
+    assert.equal(fresh.state.world.name, 'Nebelmark');
+
+    // Cannot delete active campaign; switch first, then delete creates backup ZIP
+    assert.throws(() => deleteCampaign(fresh.campaign.id), /aktiv/i);
+    switchCampaign(cloned.campaign.id);
+    renameCampaign(fresh.campaign.id, 'Archivierte Runde');
+    const afterDel = deleteCampaign(fresh.campaign.id);
+    assert.equal(afterDel.campaigns.some((c) => c.id === fresh.campaign.id), false);
+
+    // Export active campaign to ZIP and re-import into new isolated campaign
+    const exported = exportCampaignZip(cloned.campaign.id);
+    assert.ok(exported.fileName.endsWith('.zip'));
+    assert.equal(exported.manifest.schema, 'rpx-chronik-bundle-v2');
+
+    const imported = importCampaignZip(exported.buffer, {
+      name: 'Importierte Kopie',
+      activate: true,
+    });
+    assert.equal(imported.campaign.name, 'Importierte Kopie');
+    assert.equal(imported.state.world.name, 'Nebelmark Spezial');
+    assert.ok(readWorkspaceFile('quest_notes.md').includes('Brunnen'));
+    assert.equal(listCampaigns().campaigns.length, 3);
+
+    // Negative test 1: Zip-Slip traversal entry must be rejected fail-closed
+    const traversalZip = createZipBufferForUnsafeTest('../evil.txt', Buffer.from('pwned'));
+    assert.throws(() => extractVerifiedZipBuffer(traversalZip), /Unsicherer ZIP-Pfad/i);
+    assert.throws(() => importCampaignZip(traversalZip), /Unsicherer ZIP-Pfad/i);
+
+    // Negative test 2: Tampered SHA-256 checksum inside manifest must be rejected
+    const parsedOrig = extractVerifiedZipBuffer(exported.buffer);
+    const badManifest = JSON.parse(parsedOrig.get('manifest.json')!.toString('utf-8')) as {
+      files: Record<string, string>;
+    };
+    badManifest.files['session.json'] = '0'.repeat(64);
+    const tamperedEntries = [...parsedOrig.entries()].map(([name, data]) =>
+      name === 'manifest.json'
+        ? { name, data: Buffer.from(JSON.stringify(badManifest), 'utf-8') }
+        : { name, data }
+    );
+    const tamperedZip = createZipBuffer(tamperedEntries);
+    assert.throws(() => importCampaignZip(tamperedZip), /Prüfsummenfehler/i);
+  });
+});
+
+function createZipBufferForUnsafeTest(entryName: string, data: Buffer): Buffer {
+  // Replace an equal-length placeholder filename in both ZIP headers to test traversal rejection.
+  const nameBuf = Buffer.from(entryName, 'utf-8');
+  const sameLen = 'x'.repeat(nameBuf.length);
+  const validBase = createZipBuffer([{ name: sameLen, data }]);
+  const out = Buffer.from(validBase);
+  const placeholderBuf = Buffer.from(sameLen, 'utf-8');
+  let idx = out.indexOf(placeholderBuf);
+  while (idx !== -1) {
+    nameBuf.copy(out, idx);
+    idx = out.indexOf(placeholderBuf, idx + nameBuf.length);
+  }
+  return out;
+}
+
+// ============================================================================
+// A4: Configurable Gemini Models & ASCII-Pure Windows Launcher
+// ============================================================================
+
+test('A4: Gemini model names respect defaults + env overrides and START_RPX.bat is pure ASCII', async () => {
+  await withIsolatedEnv(
+    {
+      RPX_GEMINI_MODEL: undefined,
+      RPX_GEMINI_IMAGE_MODEL: undefined,
+      RPX_GEMINI_TTS_MODEL: undefined,
+      RPX_GEMINI_TRANSCRIBE_MODEL: undefined,
+    },
+    () => {
+      const defaults = getGeminiModels();
+      assert.equal(defaults.text, 'gemini-4-hydrogen');
+      assert.equal(defaults.image, 'gemini-4-hydrogen-image');
+      assert.equal(defaults.tts, 'gemini-3.8-flash-lite-tts');
+      assert.equal(defaults.transcribe, 'gemini-3.5-transcribe');
+    }
+  );
+
+  await withIsolatedEnv(
+    {
+      RPX_GEMINI_MODEL: 'gemini-custom-text',
+      RPX_GEMINI_IMAGE_MODEL: 'gemini-custom-image',
+      RPX_GEMINI_TTS_MODEL: 'gemini-custom-tts',
+      RPX_GEMINI_TRANSCRIBE_MODEL: 'gemini-custom-stt',
+    },
+    () => {
+      const custom = getGeminiModels();
+      assert.deepEqual(custom, {
+        text: 'gemini-custom-text',
+        image: 'gemini-custom-image',
+        tts: 'gemini-custom-tts',
+        transcribe: 'gemini-custom-stt',
+      });
+    }
+  );
+
+  const batPath = path.resolve(process.cwd(), 'START_RPX.bat');
+  const startBatPath = path.resolve(process.cwd(), 'START.bat');
+  assert.equal(fs.existsSync(batPath), true);
+  assert.equal(fs.existsSync(startBatPath), true);
+  for (const p of [batPath, startBatPath]) {
+    const raw = fs.readFileSync(p, 'utf-8');
+    for (let i = 0; i < raw.length; i++) {
+      assert.ok(raw.charCodeAt(i) <= 0x7f, `Non-ASCII byte in ${path.basename(p)} at index ${i}`);
+    }
+  }
+});
+
+// ============================================================================
+// A5: Clean Offline Fallback Without GEMINI_API_KEY
+// ============================================================================
+
+test('A5: Offline mode without GEMINI_API_KEY returns structured 503 JSON + saves local transcripts cleanly', async () => {
+  await withServer(
+    {
+      GEMINI_API_KEY: 'MY_GEMINI_API_KEY',
+      RPX_GM_TOKEN: 'rpx-offline-test-token-123456',
+    },
+    async ({ baseUrl }) => {
+      assert.equal(isAiConfigured(), false);
+      assert.equal(getAiStatus().offlineMode, true);
+
+      const statusRes = await fetch(`${baseUrl}/api/v1/ai/status`);
+      assert.equal(statusRes.status, 200);
+      const statusJson = (await statusRes.json()) as {
+        available: boolean;
+        offlineMode: boolean;
+        provider: string;
+        hint: string;
+      };
+      assert.equal(statusJson.available, false);
+      assert.equal(statusJson.offlineMode, true);
+      assert.equal(statusJson.provider, 'offline');
+      assert.ok(statusJson.hint.length > 10);
+
+      // AI endpoints return clean HTTP 503 (never 502) with offlineMode & hint
+      const aiCalls: Array<[string, Record<string, unknown>]> = [
+        ['/api/v1/ai/turn', { agent: 'gm', instruction: 'Szene fortsetzen' }],
+        ['/api/v1/ai/biograph', {}],
+        ['/api/v1/ai/widget', { prompt: 'Alchemie-Tafel' }],
+        ['/api/v1/ai/tts', { text: 'Hallo Tafelrunde' }],
+        ['/api/v1/ai/transcribe', { audioBase64: 'AAAA', mimeType: 'audio/webm' }],
+      ];
+      for (const [route, payload] of aiCalls) {
+        const res = await fetch(`${baseUrl}${route}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        assert.equal(res.status, 503, `Expected 503 offline JSON for ${route}, got ${res.status}`);
+        const json = (await res.json()) as {
+          ok?: boolean;
+          available?: boolean;
+          offlineMode?: boolean;
+          code?: string;
+          hint?: string;
+        };
+        assert.equal(json.ok, false);
+        assert.equal(json.available, false);
+        assert.equal(json.offlineMode, true);
+        assert.equal(json.code, 'ai_offline_no_key');
+        assert.ok(json.hint && json.hint.length > 10);
+      }
+
+      // Text /api/v1/ai/listen works offline (200) and persists transcript entry
+      const listenRes = await fetch(`${baseUrl}/api/v1/ai/listen`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          text: 'Wir durchsuchen die alte Schreibstube am Hafen.',
+          source: 'manual',
+        }),
+      });
+      assert.equal(listenRes.status, 200);
+      const listenJson = (await listenRes.json()) as {
+        ok: boolean;
+        offlineMode: boolean;
+        decision: string;
+        entry?: { text: string };
+      };
+      assert.equal(listenJson.ok, true);
+      assert.equal(listenJson.offlineMode, true);
+      assert.equal(listenJson.decision, 'silent');
+      assert.equal(listenJson.entry?.text, 'Wir durchsuchen die alte Schreibstube am Hafen.');
+
+      const stateAfter = (await (await fetch(`${baseUrl}/api/v1/state`)).json()) as {
+        transcript: Array<{ text: string }>;
+      };
+      assert.ok(
+        stateAfter.transcript.some((t) => t.text.includes('Schreibstube am Hafen'))
+      );
+    }
+  );
+});

@@ -1,0 +1,153 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Genre-adaptive theme tokens — 60-30-10 neutral studio + genre accent discipline */
+:root,
+[data-theme="studio"] {
+  --bg: #0c0f14;
+  --surface: #141922;
+  --surface-elevated: #1b222e;
+  --border: rgba(226, 232, 240, 0.09);
+  --border-strong: rgba(226, 232, 240, 0.17);
+  --fg: #eef2f6;
+  --fg-muted: #93a0b2;
+  --fg-subtle: #667385;
+  --accent: #e5a93b;
+  --accent-hover: #f0bc59;
+  --accent-fg: #14110b;
+  --accent-soft: rgba(229, 169, 59, 0.14);
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --stage-display: 'Bricolage Grotesque', system-ui, sans-serif;
+}
+
+[data-theme="fantasy"] {
+  --bg: #110f0d;
+  --surface: #191612;
+  --surface-elevated: #231e19;
+  --border: rgba(235, 220, 195, 0.1);
+  --border-strong: rgba(235, 220, 195, 0.2);
+  --fg: #f3ede2;
+  --fg-muted: #afa392;
+  --fg-subtle: #786d5f;
+  --accent: #d4a359;
+  --accent-hover: #e4b872;
+  --accent-fg: #17120a;
+  --accent-soft: rgba(212, 163, 89, 0.15);
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --stage-display: 'Fraunces', Georgia, serif;
+}
+
+[data-theme="scifi"] {
+  --bg: #070d16;
+  --surface: #0e1624;
+  --surface-elevated: #142033;
+  --border: rgba(148, 197, 255, 0.11);
+  --border-strong: rgba(148, 197, 255, 0.22);
+  --fg: #eaf3ff;
+  --fg-muted: #8ea5c4;
+  --fg-subtle: #5c7290;
+  --accent: #38bdf8;
+  --accent-hover: #67d0fc;
+  --accent-fg: #04131d;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --stage-display: 'Bricolage Grotesque', system-ui, sans-serif;
+}
+
+[data-theme="dystopia"] {
+  --bg: #111112;
+  --surface: #19191b;
+  --surface-elevated: #232326;
+  --border: rgba(228, 228, 231, 0.1);
+  --border-strong: rgba(228, 228, 231, 0.2);
+  --fg: #f0f0f2;
+  --fg-muted: #9e9ea6;
+  --fg-subtle: #6d6d75;
+  --accent: #e05a47;
+  --accent-hover: #ef7462;
+  --accent-fg: #180907;
+  --accent-soft: rgba(224, 90, 71, 0.16);
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --stage-display: 'Bricolage Grotesque', system-ui, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  letter-spacing: 0.008em;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.font-stage-display {
+  font-family: var(--stage-display);
+  text-wrap: balance;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stage lighting & atmospheric effects */
+@keyframes lightningFlash {
+  0%, 91%, 100% { opacity: 0; }
+  92% { opacity: 0.92; background: #000000; }
+  93.5% { opacity: 0.85; background: #ffffff; }
+  95% { opacity: 0.72; background: #000000; }
+  96.5% { opacity: 0.55; background: #eef6ff; }
+  98.5% { opacity: 0.2; background: #000000; }
+}
+
+@keyframes torchFlicker {
+  0%, 100% { opacity: 0.26; }
+  30% { opacity: 0.34; }
+  55% { opacity: 0.21; }
+  80% { opacity: 0.31; }
+}
+
+.stage-lightning-layer {
+  animation: lightningFlash 5.8s infinite;
+  pointer-events: none;
+}
+
+.stage-torch-layer {
+  background: radial-gradient(circle at 50% 45%, rgba(245, 158, 11, 0.16) 0%, rgba(180, 83, 9, 0.22) 55%, rgba(0, 0, 0, 0.52) 100%);
+  animation: torchFlicker 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-lightning-layer,
+  .stage-torch-layer {
+    animation: none;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
