@@ -1035,6 +1035,105 @@ test('A2 Confidentiality: duplicate display names stay isolated by unique ID and
   );
 });
 
+test('A2 Confidentiality: failed play:auth/gm:auth downgrading an active WS identity immediately emits scrubbed state:sync', async () => {
+  await withServer(
+    {
+      RPX_GM_TOKEN: 'rpx-ws-downgrade-sync-gm-0123456',
+      GEMINI_API_KEY: undefined,
+    },
+    async ({ inst, baseUrl }) => {
+      const lanHeaders = { 'x-forwarded-for': '203.0.113.112' };
+      const gmAuthHeaders = {
+        ...lanHeaders,
+        authorization: `Bearer ${inst.gmToken}`,
+        'content-type': 'application/json',
+      };
+
+      const karinAuth = (await (
+        await fetch(`${baseUrl}/api/v1/play/auth`, {
+          method: 'POST',
+          headers: { ...lanHeaders, 'content-type': 'application/json' },
+          body: JSON.stringify({ characterId: 'char_karin', pin: '' }),
+        })
+      ).json()) as { token: string };
+
+      await fetch(`${baseUrl}/api/v1/actions`, {
+        method: 'POST',
+        headers: gmAuthHeaders,
+        body: JSON.stringify({
+          type: 'chat.post',
+          speaker: 'Spielleiter',
+          role: 'gm',
+          text: 'PUBLIC_DOCK_NOTICE',
+        }),
+      });
+      await fetch(`${baseUrl}/api/v1/actions`, {
+        method: 'POST',
+        headers: gmAuthHeaders,
+        body: JSON.stringify({
+          type: 'chat.post',
+          speaker: 'Spielleiter',
+          role: 'whisper',
+          recipientCharacterId: 'char_karin',
+          targetRecipient: 'Karin Voss',
+          isPrivate: true,
+          text: 'KARIN_PRIVATE_SECRET',
+        }),
+      });
+
+      const chatTexts = (body: { chat?: Array<{ text: string }> }) =>
+        (body.chat ?? []).map((m) => m.text).join('\n');
+
+      const wsBase = `ws://127.0.0.1:${inst.port}/ws`;
+      const wsClient = await connectWsAndWaitSync(
+        `${wsBase}?view=play&playerToken=${encodeURIComponent(karinAuth.token)}`,
+        lanHeaders
+      );
+      try {
+        assert.ok(chatTexts(wsClient.initialState).includes('KARIN_PRIVATE_SECRET'));
+        assert.ok(chatTexts(wsClient.initialState).includes('PUBLIC_DOCK_NOTICE'));
+
+        // Sending invalid play:auth clears player identity -> MUST emit auth:error AND immediate filtered state:sync
+        wsClient.ws.send(JSON.stringify({ type: 'play:auth', token: 'invalid-player-token' }));
+        const authErr = await wsClient.nextMessage();
+        assert.equal(authErr.type, 'auth:error');
+        assert.equal(authErr.code, 'player_auth_invalid');
+
+        const scrubbedSync = await wsClient.nextMessage();
+        assert.equal(scrubbedSync.type, 'state:sync');
+        const scrubbedText = chatTexts(scrubbedSync.state as { chat: Array<{ text: string }> });
+        assert.ok(scrubbedText.includes('PUBLIC_DOCK_NOTICE'));
+        assert.equal(scrubbedText.includes('KARIN_PRIVATE_SECRET'), false);
+
+        // Upgrade to GM, then fail gm:auth -> MUST also downgrade & immediately emit filtered state:sync
+        wsClient.ws.send(JSON.stringify({ type: 'gm:auth', token: inst.gmToken }));
+        assert.equal((await wsClient.nextMessage()).type, 'auth:ok');
+        const gmSync = await wsClient.nextMessage();
+        assert.equal(gmSync.type, 'state:sync');
+        assert.ok(
+          chatTexts(gmSync.state as { chat: Array<{ text: string }> }).includes('KARIN_PRIVATE_SECRET')
+        );
+
+        wsClient.ws.send(JSON.stringify({ type: 'gm:auth', token: 'wrong-gm-token' }));
+        const gmErr = await wsClient.nextMessage();
+        assert.equal(gmErr.type, 'auth:error');
+        assert.equal(gmErr.code, 'gm_auth_invalid');
+
+        const gmDowngradedSync = await wsClient.nextMessage();
+        assert.equal(gmDowngradedSync.type, 'state:sync');
+        assert.equal(
+          chatTexts(gmDowngradedSync.state as { chat: Array<{ text: string }> }).includes(
+            'KARIN_PRIVATE_SECRET'
+          ),
+          false
+        );
+      } finally {
+        wsClient.ws.terminate();
+      }
+    }
+  );
+});
+
 // ============================================================================
 // A3: Atomic Writes, Corrupt Recovery, Multi-Campaign & Verified ZIP Bundles
 // ============================================================================

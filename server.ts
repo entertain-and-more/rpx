@@ -312,6 +312,18 @@ export async function createChronikApp(options?: {
     wsClientState.set(ws, session);
     sendStateSync(ws);
 
+    function rejectWsAuth(code: string, error: string) {
+      const hadIdentity = session.gmAuthorized || Boolean(session.playerToken);
+      if (!session.forcedStage) {
+        session.gmAuthorized = false;
+        session.playerToken = undefined;
+      }
+      ws.send(JSON.stringify({ type: 'auth:error', code, error }));
+      if (hadIdentity && !session.forcedStage) {
+        sendStateSync(ws);
+      }
+    }
+
     ws.on('message', (raw) => {
       try {
         const msg = JSON.parse(raw.toString()) as {
@@ -327,14 +339,11 @@ export async function createChronikApp(options?: {
             ws.send(JSON.stringify({ type: 'auth:ok', authorized: true }));
             sendStateSync(ws);
           } else {
-            ws.send(
-              JSON.stringify({
-                type: 'auth:error',
-                code: session.forcedStage ? 'stage_view_locked' : 'gm_auth_invalid',
-                error: session.forcedStage
-                  ? 'Die Bühne (/stage) bleibt strikt schreibgeschützt und ohne GM-Rechte.'
-                  : 'Ungültiges GM-Token für WebSocket.',
-              })
+            rejectWsAuth(
+              session.forcedStage ? 'stage_view_locked' : 'gm_auth_invalid',
+              session.forcedStage
+                ? 'Die Bühne (/stage) bleibt strikt schreibgeschützt und ohne GM-Rechte.'
+                : 'Ungültiges GM-Token für WebSocket.'
             );
           }
           return;
@@ -349,14 +358,7 @@ export async function createChronikApp(options?: {
             ws.send(JSON.stringify({ type: 'play:auth:ok', authorized: true, characterId: charId }));
             sendStateSync(ws);
           } else {
-            session.playerToken = undefined;
-            ws.send(
-              JSON.stringify({
-                type: 'auth:error',
-                code: 'player_auth_invalid',
-                error: 'Ungültiges Spieler-Token für WebSocket.',
-              })
-            );
+            rejectWsAuth('player_auth_invalid', 'Ungültiges Spieler-Token für WebSocket.');
           }
           return;
         }
