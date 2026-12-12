@@ -3,6 +3,28 @@
 Alle wesentlichen Änderungen an diesem Projekt werden hier dokumentiert.
 Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [2.0.0] - 2026-12-06
+
+### RPX v2 — Chronik Studio Cutover (`entertain-and-more/rpx`)
+- **Archivierung von RPX v1 Desktop (`1.0.0`)**: Der bisherige PySide6/Qt6-Stand wurde vor dem Cutover unverändert als Branch [`archive/v1-desktop`](https://github.com/entertain-and-more/rpx/tree/archive/v1-desktop) und Release-Tag [`v1.0.0`](https://github.com/entertain-and-more/rpx/releases/tag/v1.0.0) eingefroren.
+- **Neue Web- & Studio-Architektur (`Chronik Studio`)**:
+  - **Spielleiter-Regiepult (`/`)**: 6 Arbeitsbereiche (`Regie & Chat`, `Welt & Karte` mit verschiebbaren Figuren-Tokens & Orten, `Biograph & Figuren`, `Missionen & Regeln`, `Mischpult & Bühne`, `KI & Schnittstelle`), 4 visuelle Genre-Themes (`studio`, `fantasy`, `scifi`, `dystopia`) und Live-Bühnenvorschau.
+  - **Spieler-Bühne (`/stage`)**: Synchronisierte Beamer-/Zweitmonitor-Ansicht im Read-Only-Modus mit Web-Audio-Synth, hochgeladenen Audio-Loops/SFX, Licht-/Wetter-Effekten, Szenenübergängen und HTML/SVG-Widgets.
+  - **Smartphone-Companion (`/play`)**: Mobile Web-Oberfläche (QR-Code im Studio) für Spieler mit eigenem Inventar, Vitalwerten, geheimem Flüstern, Live-Abstimmungen und optionalem scrypt-PIN-Schutz je Charakter.
+- **Plattformübergreifender Opt-in-Python-3-Runner (`server/pythonRunner.ts`) (A1)**:
+  - Saubere Windows-/macOS-/Linux-Auflösung (`PYTHON_BIN` -> `python` / `py -3` / `python3` unter Windows, `python3` unter POSIX), WindowsApps-Stub-Erkennung, Plattform-sicherer `import resource`-Guard, Stripping von Server-Geheimnissen (`GEMINI_API_KEY`, `RPX_GM_TOKEN`) sowie explizites Opt-in-Gate (`RPX_ENABLE_PYTHON_RUNNER=1`, Standard: deaktiviert / `HTTP 403 python_runner_disabled`, da Skripte ohne OS-/Container-Isolation unter dem Serverkonto laufen).
+- **LAN-GM-Authentifizierung, Rollentrennung & Flüstern-Vertraulichkeit (`server/auth.ts`, `server.ts`, `src/shared/engine.ts`) (A2)**:
+  - Automatischer Komfortzugriff auf `127.0.0.1` / `::1` (ohne Proxy-Header); im LAN (`0.0.0.0`) sind alle mutierenden/privilegierten GM-Routen sowie schreibende WebSocket-Frames (`action`, `sfx:trigger`) per `Authorization: Bearer`, `X-RPX-GM-Token` oder `HttpOnly`-Cookie geschützt, ergänzt um einen LAN-Anmeldedialog in `GmConsolePage.tsx`.
+  - Serverseitige Vertraulichkeitsfilterung für private Flüsternachrichten (`isPrivate` / `role: 'whisper'`) über `GET /api/v1/state`, `POST /api/v1/play/action` sowie alle WebSocket-`state:sync`-Nachrichten (GM sieht alle, authentifizierte Spieler per Player-Token nur eigene gesendete/empfangene Flüsternachrichten, `/stage` und unauthentifizierte Clients strikt nur öffentliche Nachrichten).
+- **Absturzsichere Persistenz, Multi-Kampagnen & verifiziertes ZIP-Backup (`server/store.ts`, `server/zipBundle.ts`) (A3)**:
+  - Atomare Schreibvorgänge (`tmp` + `fsync` + `rename`) mit `.bak`-Sicherung, automatischer Wiederherstellung samt Quarantäne unter `data/backups/`, isolierten Kampagnen-Verzeichnissen (`data/campaigns/<id>/`) und SHA-256-verifiziertem PKZIP-Export/-Import (`rpx-chronik-bundle-v2`) inklusive Zip-Slip-Abwehr.
+- **Windows-1-Klick-Start & konfigurierbare Gemini-Modelle (A4)**:
+  - Reine ASCII-Starter (`START_RPX.bat`, `START.bat`), gebündelter Produktions-Server (`dist-server/server.mjs` + `scripts/run-server.mjs`) und ENV-Konfiguration für `RPX_GEMINI_MODEL`, `RPX_GEMINI_IMAGE_MODEL`, `RPX_GEMINI_TTS_MODEL` und `RPX_GEMINI_TRANSCRIBE_MODEL`.
+- **Sauberer Offline-Betrieb ohne API-Key (`server/gemini.ts`) (A5)**:
+  - Ohne `GEMINI_API_KEY` liefern KI-Routen strukturiertes HTTP `503` (`offlineMode: true`, `hint`), Text-Transkripte werden lokal mit HTTP `200` gesichert, und das Studio bietet eine direkte Offline-Statusanzeige samt 1-Klick-Copy-Paste-Briefings für externe/lokale LLMs.
+- **Dual-Use & Cross-Platform CI (`SKILL.md`, `llms.txt`, `.github/workflows/tests.yml`)**:
+  - Maschinenlesbare Endpunkte `/SKILL.md` und `/llms.txt`, Policy-P-022-Root-Dokumente und automatisierte CI-Matrix über `ubuntu-latest`, `macos-latest` und `windows-latest`.
+
 ## [Unreleased]
 
 ### Pfad A Repository Hygiene: PEP 621 / PEP 639 License Standardization, Setuptools Package Discovery & CI Packaging Gate - 2026-11-08

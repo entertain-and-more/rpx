@@ -1,0 +1,6 @@
+{
+  "name": "Chronik Studio",
+  "description": "LLM-natives Tabletop-RPG-Regiepult mit synchronisierter Spielerbühne, Smartphone-Companion, Multi-Agenten-KI und offener SKILL.md / llms.txt Schnittstelle.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

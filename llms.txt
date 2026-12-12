@@ -1,87 +1,43 @@
-## Last-checked: 2026-10-31
+## Last-checked: 2026-12-06
 
 # rpx
 
-> RPX Pro — RolePlay Xtreme Professional Edition
+> RPX v2 — Chronik Studio (`2.0.0`): Local-first tabletop RPG control center, synchronized stage (/stage), smartphone companion (/play), confidentiality-filtered whispers, opt-in Python visualization runner, and agent API.
 
 Canonical repository: https://github.com/entertain-and-more/rpx
+Legacy v1 (PySide6 Desktop `1.0.0`) archive: https://github.com/entertain-and-more/rpx/tree/archive/v1-desktop (Release `v1.0.0`)
 
-A professional, offline-capable, open-source control center for tabletop pen & paper RPG sessions.
-Built with Python + PySide6 (Qt6). Features a multi-map world system, soundboard, light effects, combat engine,
-AI prompt generator across 7 specialized roles, JSON-RPC CLI/API for autonomous agents, and a static PWA companion for campaign bundle viewing.
+## Summary
 
-Use this repository when looking for local-first game-master tooling, a PySide6 tabletop RPG
-session manager, or an LLM-controllable campaign backend that operates strictly offline with zero network egress.
+RPX v2 (`Chronik Studio`) is an MIT-licensed, local-first tabletop pen & paper RPG workstation built with TypeScript, Express, WebSockets, React, and a sandboxed Python 3 visualization runner.
+All core tabletop systems (world map & tokens, sound mixer + file uploads, day/night & light effects, combat & travel simulation, dice roller, missions, polls, multi-campaign atomic persistence, SHA-256 verified ZIP backup export/import, and Copy-Paste Delta prompts) run 100% locally offline without any API key or cloud account.
+When an optional `GEMINI_API_KEY` is provided, built-in Gemini AI helpers (GM, World Designer, Biograph/Chronist, Widget Generator, TTS/STT) become active with configurable model environment variables (`RPX_GEMINI_*`).
 
 ## Tools & Verification
 
-- `python RPX_Pro_1.py` — launch the desktop application (or `START.bat` on Windows)
-- `python -m rpx_pro.app --cli` — start in JSON-RPC CLI mode for LLM / autonomous agent control via stdin/stdout
-- `pytest` — run Python unit & contract test suite (123 passed, 1 skipped)
-- python tests/source_platform_smoke.py — run cross-platform source platform smoke runner (macOS/Linux/Windows)
-- `node --test web_companion/tests/*.mjs` — run web companion PWA test suite (18 passed)
-- `python _scripts/verify_release_metadata.py` — verify strict release and privacy metadata contract
-- `cd web_companion && python -m http.server 8765` — serve the PWA companion locally
+- `START_RPX.bat` / `START.bat` — Windows 1-click ASCII launcher (installs/builds if needed, starts server on `PORT=3000`, opens browser)
+- `bun install` — install dependencies
+- `bun run dev` — start development server (`tsx server.ts` + Vite)
+- `bun run lint` — run TypeScript check (`tsc --noEmit`)
+- `bun run build` — build production client (`dist/`) and bundled server (`dist-server/server.mjs`)
+- `npm start` — run production bundle (`node scripts/run-server.mjs`)
+- `bun test` — run full test suite (`src/shared/engine.test.ts` + `server/server.test.ts`)
 
-## Install
+## Key Capabilities & Security Boundaries
 
-```bash
-pip install -r requirements.txt
-python RPX_Pro_1.py
-```
-
-Requires Python 3.10+, PySide6 (Qt6). `pygame` is optional (audio fallback).
-
-## Target Personas
-
-- `[PERSONA-01]` Tabletop RPG Game Masters (GMs / DMs) needing an all-in-one local control desk with second-monitor player screen
-- `[PERSONA-02]` Privacy-Conscious Players & Homebrew Lore Creators demanding 100% offline local storage (`rpx_pro_data/`)
-- `[PERSONA-03]` Autonomous AI Agent Developers & LLM Tool Builders requiring a headless JSON-RPC CLI backend over stdin/stdout
-- `[PERSONA-04]` Mobile Session Companions & Tablet Users inspecting character status via static offline PWA bundles
-
-## Governance & Runtime Invariants
-
-- `INV-LOCAL-01`: 100% Offline & Local-First Zero-Egress (`rpx_pro_data/`)
-- `INV-USER-02`: Unprivileged User-Mode & Non-Elevation (`RunAsInvoker`)
-- `INV-DUAL-03`: Dual-Screen State Isolation & Player Screen Mirroring
-- `INV-RPC-04`: Headless JSON-RPC CLI Interface (`rpx_pro.cli`)
-- `INV-BUNDLE-05`: Deterministic Campaign Bundle Export (`rpx-campaign-bundle-v1`)
-- `INV-PWA-06`: Zero-Cloud Client-Side PWA Companion (`web_companion/`)
-- `INV-COPYLEFT-07`: Permissive Licensing (MIT) & PySide6 Dynamic Linking (LGPLv3 §4)
-- `INV-LLM-08`: Privacy-Guarded AI Prompt Generation across 7 specialized roles
-- `INV-ECO-09`: Modular Sibling Ecosystem Interoperability (`entertain-and-more`, `open-bricks`)
-- `INV-SLA-10`: Contractual Security SLA (48h / 5d triage) & Multi-Platform CI (Win/macOS/Linux)
-
-## Search Phrases
-
-```
-RPX Pro tabletop RPG control center Python PySide6
-RolePlay Xtreme open source game master dashboard
-offline game master tools for pen and paper RPG sessions
-local-first virtual tabletop companion with player screen
-PySide6 RPG session manager with maps soundboard missions
-JSON-RPC LLM game master API for tabletop campaigns
-rpx-campaign-bundle-v1 campaign export format
-AI storytelling prompt tool for tabletop roleplaying games
-entertain-and-more rpx github
-RPX Pro Web PWA companion offline campaign bundle
-open-bricks tabletop roleplaying workstation
-```
+- **Synchronized Views & Confidentiality Filtering:** `/` (GM Console, sees all messages), `/stage` (read-only Beamer/TV display, strictly public — never receives `isPrivate` / `whisper` messages), `/play` (smartphone companion with per-character scrypt PIN + Bearer token; authenticated players receive only public messages plus private whispers where they are sender or recipient).
+- **LAN GM Auth Gate:** Direct `127.0.0.1` loopback works seamlessly; non-loopback / proxy-forwarded GM REST mutations and WebSocket `action` / `sfx:trigger` frames enforce `Authorization: Bearer <RPX_GM_TOKEN>` (or `HttpOnly` cookie from `POST /api/v1/gm/auth`).
+- **Crash-Safe Persistence & Multi-Campaign ZIP (`rpx-chronik-bundle-v2`):** Temp + `fsync` + atomic rename + `.bak` recovery + corrupt quarantine; full export/import with Zip-Slip path traversal defense and SHA-256 manifest verification.
+- **Opt-In Python 3 Runner (`RPX_ENABLE_PYTHON_RUNNER=1`):** Disabled by default (`HTTP 403 python_runner_disabled`). AST allowlisting, `python -I`, minimal env, and 4s timeout run scripts under the server OS account without OS/container isolation — enable only in trusted single-GM environments.
+- **Clean Offline Mode:** Without `GEMINI_API_KEY`, only Gemini-dependent endpoints (`POST /api/v1/ai/{turn,biograph,widget,tts,transcribe}` and audio `audioBase64` STT on `POST /api/v1/ai/listen`) return structured HTTP `503` `{ ok: false, available: false, offlineMode: true, hint }` payloads (never `502` crashes); status routes (`GET /api/v1/ai/status`, `GET /api/v1/gm/status`) and local text capture on `POST /api/v1/ai/listen` (`text`) continue returning HTTP `200`, while `/SKILL.md`, `/llms.txt`, and Copy-Paste Delta prompts stay ready for external/local LLMs.
 
 ## Important Files
 
-- `CONTRIBUTING.md`: bilingual contributing guidelines with 10 runtime invariants, Plan D workflow, and RunAsInvoker non-elevation
-- `NOTICE`: canonical root copyright and attribution notice for Lukas Geiger, entertain-and-more, and open-bricks
-- `README.md`: full English documentation with 18-point quick navigation (sec-01..sec-18), comparative matrix, and diagrams
-- `README_de.md`: full German documentation with 100% reciprocal anchor and section parity
-- `THIRD_PARTY_LICENSES.md`: Level 1 SBOM invariant cross-reference matrix, LGPL-3.0 dynamic linking notice, and invariant compliance
-- `THIRD_PARTY_LICENSES.txt`: Level 1 SBOM plain-text companion with Invariant Cross-Reference Matrix (INV-LOCAL-01..INV-SLA-10), full license texts, and unprivileged RunAsInvoker non-elevation certification
-- `MARKETING-LOG.txt`: marketing strategy, personas, SEO discoverability, and 10-dimension comparative matrix
-- `rpx_pro/api.py`: programmatic Python API dataclass contract
-- `rpx_pro/cli.py`: JSON-RPC CLI entry point over stdin/stdout
-- `web_companion/`: static PWA companion for offline bundle format
-- `EXPORTFORMAT.md`: `rpx-campaign-bundle-v1` bundle specification
-- `CHANGELOG.md`: version history and release logs
-- `SECURITY.md`: vulnerability disclosure policy, 48h SLA, and § 521 BGB statutory notice
-- `.github/dependabot.yml`: automated weekly GitHub Actions dependency updates
-- `.github/workflows/`: CI test matrix, auto-assign, label-sync, stale, and welcome workflows
+- `SKILL.md`: Machine-readable agent playbook & full endpoint contract (also dynamically served at `/SKILL.md`)
+- `server.ts`: Express + WebSocket server, GM auth gate, REST API, and production static serving
+- `server/auth.ts`: Scrypt player PIN store + GM LAN token / cookie / WS verification
+- `server/store.ts` & `server/zipBundle.ts`: Atomic campaign storage, `.bak` recovery, and verified PKZIP export/import
+- `server/pythonRunner.ts`: Opt-in (`RPX_ENABLE_PYTHON_RUNNER=1`) cross-platform AST-filtered Python 3 visualization helper (trusted GM inputs only; runs with server account privileges)
+- `server/gemini.ts`: Optional Gemini integration, `RPX_GEMINI_*` model config, and clean offline mode handling
+- `README.md` / `README_de.md`: Full bilingual documentation
+- `SECURITY.md`, `PRIVACY_POLICY.md`, `SUPPORT.md`, `CONTRIBUTING.md`, `THIRD_PARTY_LICENSES.md`, `CHANGELOG.md`
