@@ -1,5 +1,9 @@
 # Security Policy / Sicherheitsrichtlinie
 
+> **Response times:** This is a small open-source project. All response times named in this repository are goals, not commitments.
+>
+> **Antwortzeiten:** Dies ist ein kleines Open-Source-Projekt. Alle in diesem Repository genannten Antwortzeiten sind Ziele, keine Zusagen.
+
 [English](#english) | [Deutsch](#deutsch)
 
 ---
@@ -21,10 +25,10 @@ We take the security and privacy of **RPX v2 (Chronik Studio)** and tabletop cam
 **Please do NOT report security vulnerabilities through public GitHub issues.**
 
 Use one of these confidential reporting channels:
-- **Email**: [security@ellmos.ai](mailto:security@ellmos.ai), [support@lukasgeiger.com](mailto:support@lukasgeiger.com)
+- **Email**: [kontakt@lukas-geiger-ai.de](mailto:kontakt@lukas-geiger-ai.de)
 - **GitHub Security Advisory**: Open a private report via the [Security tab](https://github.com/entertain-and-more/rpx/security/advisories/new)
 
-### Response Commitments & SLA
+### Response Goals & SLA
 
 - **48-Hour Acknowledgment SLA**: Receipt acknowledged within 48 hours.
 - **5-Business-Day Triage SLA**: Initial technical triage and severity rating within 5 business days.
@@ -62,10 +66,10 @@ Wir nehmen die Sicherheit von **RPX v2 (Chronik Studio)** und deinen Kampagnenda
 **Bitte melde Sicherheitslücken NICHT über öffentliche GitHub Issues.**
 
 Nutze stattdessen folgende Kanäle:
-- **E-Mail**: [security@ellmos.ai](mailto:security@ellmos.ai), [support@lukasgeiger.com](mailto:support@lukasgeiger.com)
+- **E-Mail**: [kontakt@lukas-geiger-ai.de](mailto:kontakt@lukas-geiger-ai.de)
 - **GitHub Security Advisory**: Privaten Bericht über den [Sicherheits-Reiter](https://github.com/entertain-and-more/rpx/security/advisories/new) eröffnen
 
-### Reaktionszusagen & SLA
+### Reaktionsziele & SLA
 
 - **48-Stunden-Eingangsbestätigung**: Rückmeldung innerhalb von 48 Stunden.
 - **5-Werktage-Triage**: Technische Ersteinschätzung innerhalb von 5 Werktagen.
