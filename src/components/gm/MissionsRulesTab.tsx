@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Mission, SessionState, SpellDef, StateAction, TypicalItemEntry, UniqueItem } from '../../shared/types';
 import { createId, sortMissions } from '../../shared/engine';
+import { GENERIC_FANTASY, importRuleset } from '../../shared/rulesets';
 import { SimulationPanel } from './SimulationPanel';
 
 interface MissionsRulesTabProps {
@@ -44,6 +45,39 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
 
   // Rule Adapter sub-tab
   const [adapterTab, setAdapterTab] = useState<'combat' | 'survival' | 'travel' | 'nations' | 'custom'>('combat');
+
+  const [rulesetMessage, setRulesetMessage] = useState<string | null>(null);
+
+  async function addRuleset(load: () => Promise<unknown>) {
+    try {
+      const result = importRuleset(state.rules, await load());
+      const saved = await dispatch({ type: 'rules.update', patch: result.patch });
+      if (!saved) {
+        setRulesetMessage('Das Regelwerk konnte nicht gespeichert werden.');
+        return;
+      }
+      const { weapons, armors, spells, attributes } = result.added;
+      setRulesetMessage(
+        [
+          `${result.name}: ${weapons} Waffen, ${armors} Rüstungen, ${spells} Zauber und ${attributes} Attribute ergänzt.`,
+          result.skipped > 0 ? `${result.skipped} gleichnamige Einträge übersprungen.` : '',
+          result.convertedArmorClass
+            ? 'Rüstungsklassen wurden in Schadensabzug umgerechnet (RK − 10).'
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      );
+    } catch (err) {
+      setRulesetMessage(
+        err instanceof SyntaxError
+          ? 'Die Datei ist kein gültiges JSON.'
+          : err instanceof Error
+            ? err.message
+            : 'Import fehlgeschlagen.'
+      );
+    }
+  }
 
   // New Weapon form
   const [weaponName, setWeaponName] = useState('');
@@ -608,6 +642,37 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             </button>
           ))}
         </div>
+
+        {adapterTab === 'combat' && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-[var(--fg)]">Regelwerk ergänzen:</span>
+            <button
+              type="button"
+              onClick={() => void addRuleset(async () => GENERIC_FANTASY)}
+              className="rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-1.5 font-medium text-[var(--fg)] hover:border-[var(--accent)]"
+            >
+              Generische Fantasy
+            </button>
+            <label className="cursor-pointer rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-1.5 font-medium text-[var(--fg)] focus-within:border-[var(--accent)] hover:border-[var(--accent)]">
+              Eigene JSON-Datei
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void addRuleset(async () => JSON.parse(await file.text()) as unknown);
+                }}
+              />
+            </label>
+            {rulesetMessage && (
+              <span role="status" className="text-[var(--fg-muted)]">
+                {rulesetMessage}
+              </span>
+            )}
+          </div>
+        )}
 
         {adapterTab === 'combat' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 text-xs">
