@@ -233,6 +233,7 @@ export async function createChronikApp(options?: {
     gmAuthorized: boolean;
     forcedStage: boolean;
     playerToken?: string;
+    playerAuthLost?: boolean;
   }
 
   const wsClientState = new WeakMap<WebSocket, WsClientSession>();
@@ -267,6 +268,7 @@ export async function createChronikApp(options?: {
         gmAuthorized: false,
         forcedStage: false,
         playerToken: validPlayer ? explicitPlayerToken : undefined,
+        playerAuthLost: !validPlayer,
       };
     }
 
@@ -295,14 +297,30 @@ export async function createChronikApp(options?: {
         return { role: 'player', characterId: charId };
       }
       session.playerToken = undefined;
+      session.playerAuthLost = true;
     }
     return { role: 'stage' };
+  }
+
+  /** Tells a companion once that its token expired, so it can ask for the PIN again. */
+  function reportLostPlayerAuth(ws: WebSocket) {
+    const session = wsClientState.get(ws);
+    if (!session?.playerAuthLost) return;
+    session.playerAuthLost = false;
+    ws.send(
+      JSON.stringify({
+        type: 'auth:error',
+        code: 'player_auth_invalid',
+        error: 'Die Anmeldung ist abgelaufen. Bitte den Spieler-PIN erneut eingeben.',
+      })
+    );
   }
 
   function sendStateSync(ws: WebSocket) {
     if (ws.readyState !== WebSocket.OPEN) return;
     const viewer = getWsViewer(wsClientState.get(ws));
     ws.send(JSON.stringify({ type: 'state:sync', state: filterStateForViewer(state, viewer) }));
+    reportLostPlayerAuth(ws);
   }
 
   function broadcastStateSync() {
@@ -320,6 +338,7 @@ export async function createChronikApp(options?: {
         cache.set(key, serialized);
       }
       client.send(serialized);
+      reportLostPlayerAuth(client);
     }
   }
 
