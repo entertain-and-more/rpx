@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionState, StateAction } from '../shared/types';
 import { audioEngine } from '../utils/audioEngine';
-import { fetchJson, getGmToken } from '../utils/api';
+import { fetchJson, getGmToken, onGmTokenChange } from '../utils/api';
 
 export function useSessionSync(options?: {
   enableAudioPlayback?: boolean;
   view?: 'gm' | 'stage' | 'play';
   playerToken?: string | null;
+  onPlayerAuthLost?: (token: string) => void;
 }) {
   const [state, setState] = useState<SessionState | null>(null);
   const [connected, setConnected] = useState(false);
@@ -15,6 +16,15 @@ export function useSessionSync(options?: {
   const enableAudio = options?.enableAudioPlayback ?? false;
   const view = options?.view ?? 'gm';
   const playerToken = options?.playerToken ?? null;
+  const onPlayerAuthLostRef = useRef(options?.onPlayerAuthLost);
+  onPlayerAuthLostRef.current = options?.onPlayerAuthLost;
+
+  // The server fixes the role when the socket opens, so a new token needs a new socket.
+  const [gmTokenRevision, setGmTokenRevision] = useState(0);
+  useEffect(() => {
+    if (view !== 'gm') return undefined;
+    return onGmTokenChange(() => setGmTokenRevision((n) => n + 1));
+  }, [view]);
 
   const stateRequestUrl =
     view === 'stage'
@@ -102,6 +112,7 @@ export function useSessionSync(options?: {
         try {
           const payload = JSON.parse(event.data) as {
             type?: string;
+            code?: string;
             state?: SessionState;
             soundId?: string;
             src?: string;
@@ -116,6 +127,13 @@ export function useSessionSync(options?: {
               window.clearTimeout(stateRetryTimer);
               stateRetryTimer = undefined;
             }
+          } else if (
+            payload.type === 'auth:error' &&
+            payload.code === 'player_auth_invalid' &&
+            playerToken &&
+            active
+          ) {
+            onPlayerAuthLostRef.current?.(playerToken);
           } else if (payload.type === 'sfx:trigger' && payload.soundId && enableAudio) {
             const preset =
               payload.synthPreset || payload.soundId.replace(/^sfx_/, '').replace(/_.*$/, '');
@@ -147,7 +165,7 @@ export function useSessionSync(options?: {
       if (stateRetryTimer) window.clearTimeout(stateRetryTimer);
       wsRef.current?.close();
     };
-  }, [enableAudio, stateRequestUrl, buildStateRequestInit, view, playerToken]);
+  }, [enableAudio, stateRequestUrl, buildStateRequestInit, view, playerToken, gmTokenRevision]);
 
   useEffect(() => {
     if (state?.world.genreTheme) {

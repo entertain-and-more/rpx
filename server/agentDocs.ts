@@ -18,9 +18,9 @@ export function renderLlmsTxt(baseUrl: string, state: SessionState): string {
 - Python-Runner-Status: ${pyState}
 
 ## Authentifizierung & Vertraulichkeit
-- Lokaler Host (\`127.0.0.1\` / \`::1\`): Schreibende GM-Routen sind ohne Zusatzheader freigeschaltet (sofern nicht über Proxy weitergeleitet).
+- Lokaler Host (\`127.0.0.1\` / \`::1\`): Schreibende GM-Routen sind ohne Zusatzheader freigeschaltet (sofern nicht über Proxy weitergeleitet oder von einer fremden Webseite ausgelöst).
 - LAN / Remote-Agenten: Erfordern \`Authorization: Bearer <RPX_GM_TOKEN>\` (oder \`X-RPX-GM-Token\`).
-- Flüsternachrichten (\`isPrivate\` / \`whisper\`): \`GET /api/v1/state\`, \`POST /api/v1/play/action\` und WebSocket-\`state:sync\` filtern serverseitig je Rolle (GM sieht alle; authentifizierte Spieler per Player-Token nur eigene gesendete/empfangene; \`/stage\` & Unauthentifizierte sehen nur öffentliche Nachrichten).
+- Flüsternachrichten (\`isPrivate\` / \`whisper\`): \`GET /api/v1/state\`, \`POST /api/v1/play/action\` und WebSocket-\`state:sync\` filtern serverseitig je Rolle (GM sieht alle; authentifizierte Spieler per Player-Token nur eigene gesendete/empfangene; \`/stage\` & Unauthentifizierte sehen nur öffentliche Nachrichten). Mitschrift, Handlungsnotizen und KI-Anweisungen erhält nur die Spielleitung, auch über \`/api/v1/context\`.
 
 ## Einstiegspunkte für KI-Agenten
 - [Vollständiges Agenten-Playbook (SKILL.md)](${baseUrl}/SKILL.md): Alle API-Routen, deterministische Aktionen, Auth-Header, Kampagnen-Backup und Python-Beispiele.

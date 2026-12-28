@@ -231,7 +231,7 @@ function hydrateSessionState(parsed: SessionState): SessionState {
   });
 }
 
-function attachPinFlags(state: SessionState): SessionState {
+export function attachPinFlags(state: SessionState): SessionState {
   const pinIds = getPinProtectedCharacterIds();
   return {
     ...state,
@@ -345,14 +345,11 @@ export function savePersistedState(state: SessionState): void {
 }
 
 export function resetToSeedState(): SessionState {
-  const { sessionFile, backupSessionFile, workspaceDir } = getActivePaths();
+  const { registry, sessionFile, workspaceDir } = getActivePaths();
   if (fs.existsSync(sessionFile)) {
-    try {
-      const prevRaw = fs.readFileSync(sessionFile, 'utf-8');
-      atomicWriteFileSync(backupSessionFile, prevRaw);
-    } catch {
-      // Ignore backup copy errors on reset
-    }
+    // session.json.bak is overwritten by the next save, so keep a lasting copy.
+    // A failing backup aborts the reset instead of losing the campaign.
+    writeSafetyZip('before_reset', registry.activeCampaignId);
   }
   clearAllCharacterPins();
   const seed = createSeedState();
@@ -476,19 +473,22 @@ export function deleteCampaign(campaignId: string): CampaignRegistry {
     throw new Error('Kampagne nicht gefunden.');
   }
 
-  // Create automatic safety ZIP backup before removing directory
-  const exported = exportCampaignZip(campaignId);
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  atomicWriteFileSync(
-    path.join(getBackupsDir(), `archived_${campaignId}_${stamp}.zip`),
-    exported.buffer
-  );
+  writeSafetyZip('archived', campaignId);
 
   const dir = getCampaignDir(campaignId);
   fs.rmSync(dir, { recursive: true, force: true });
   registry.campaigns.splice(idx, 1);
   writeRegistry(registry);
   return registry;
+}
+
+function writeSafetyZip(prefix: string, campaignId: string): void {
+  const exported = exportCampaignZip(campaignId);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  atomicWriteFileSync(
+    path.join(getBackupsDir(), `${prefix}_${campaignId}_${stamp}.zip`),
+    exported.buffer
+  );
 }
 
 function collectFilesForZip(baseDir: string, prefix: string): Array<{ name: string; data: Buffer }> {
@@ -659,7 +659,7 @@ export function importCampaignZip(
   }
   writeRegistry(registry);
 
-  return { campaign: meta, state: hydrated, registry };
+  return { campaign: meta, state: activate ? attachPinFlags(hydrated) : hydrated, registry };
 }
 
 function slugify(name: string): string {

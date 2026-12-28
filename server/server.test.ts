@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
@@ -1391,4 +1393,310 @@ test('A5: Offline mode without GEMINI_API_KEY returns structured 503 JSON + save
       );
     }
   );
+});
+
+// ============================================================================
+// Hardening: foreign origins, malformed input, lost updates, public views
+// ============================================================================
+function rawRequest(
+  port: number,
+  method: string,
+  route: string,
+  headers: Record<string, string> = {},
+  body?: string
+): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: route, headers }, (res) => {
+      let text = '';
+      res.on('data', (chunk) => (text += chunk));
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, text }));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+const JSON_HEADERS = { 'content-type': 'application/json' };
+
+test('Hardening: loopback comfort access does not extend to foreign origins or host names', async () => {
+  await withServer({ RPX_GM_TOKEN: 'rpx-hardening-token-123456' }, async ({ inst, baseUrl }) => {
+    const own = await rawRequest(inst.port, 'GET', '/api/v1/gm/status');
+    assert.equal(JSON.parse(own.text).authorized, true);
+    const sameOrigin = await rawRequest(inst.port, 'GET', '/api/v1/gm/status', { origin: baseUrl });
+    assert.equal(JSON.parse(sameOrigin.text).authorized, true);
+
+    for (const headers of [
+      { host: 'foreign.example' },
+      { origin: 'https://foreign.example' },
+      { origin: 'null' },
+      { 'sec-fetch-site': 'cross-site' },
+    ] as Array<Record<string, string>>) {
+      const status = await rawRequest(inst.port, 'GET', '/api/v1/gm/status', headers);
+      assert.equal(JSON.parse(status.text).authorized, false, JSON.stringify(headers));
+      assert.ok(!status.text.includes('rpx-hardening-token'), JSON.stringify(headers));
+      const reset = await rawRequest(inst.port, 'POST', '/api/v1/session/reset', headers);
+      assert.equal(reset.status, 401, JSON.stringify(headers));
+    }
+
+    // The session cookie does not count for foreign origins either; the token does.
+    const login = await fetch(`${baseUrl}/api/v1/gm/auth`, {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ token: 'rpx-hardening-token-123456' }),
+    });
+    const cookie = login.headers.get('set-cookie')!.split(';')[0];
+    const origin = 'https://foreign.example';
+    const viaCookie = await rawRequest(inst.port, 'GET', '/api/v1/gm/status', { cookie, origin });
+    assert.equal(JSON.parse(viaCookie.text).authorized, false);
+    const viaToken = await rawRequest(inst.port, 'GET', '/api/v1/gm/status', {
+      origin,
+      authorization: 'Bearer rpx-hardening-token-123456',
+    });
+    assert.equal(JSON.parse(viaToken.text).authorized, true);
+
+    const before = await rawRequest(inst.port, 'GET', '/api/v1/state');
+    const { ws, nextMessage } = await connectWsAndWaitSync(`ws://127.0.0.1:${inst.port}/ws`, {
+      origin,
+    });
+    ws.send(
+      JSON.stringify({ type: 'action', action: { type: 'world.update', patch: { name: 'Fremd' } } })
+    );
+    assert.notEqual((await nextMessage()).type, 'state:sync');
+    ws.terminate();
+    const after = await rawRequest(inst.port, 'GET', '/api/v1/state');
+    assert.equal(JSON.parse(after.text).world.name, JSON.parse(before.text).world.name);
+  });
+});
+
+test('Hardening: malformed cookies and WebSocket frames do not stop the server', async () => {
+  await withServer({ RPX_GM_REQUIRE_TOKEN_ON_LOOPBACK: '1' }, async ({ inst }) => {
+    const cookie = 'rpx_gm_session=%';
+    assert.equal((await rawRequest(inst.port, 'GET', '/api/v1/state', { cookie })).status, 200);
+    const { ws } = await connectWsAndWaitSync(`ws://127.0.0.1:${inst.port}/ws`, { cookie });
+    ws.terminate();
+
+    const socket = net.connect(inst.port, '127.0.0.1');
+    socket.on('error', () => {});
+    const closed = new Promise<void>((resolve) => socket.on('close', () => resolve()));
+    socket.write(
+      [
+        'GET /ws HTTP/1.1',
+        `Host: 127.0.0.1:${inst.port}`,
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        `Sec-WebSocket-Key: ${Buffer.alloc(16).toString('base64')}`,
+        'Sec-WebSocket-Version: 13',
+        '',
+        '',
+      ].join('\r\n')
+    );
+    await new Promise<void>((resolve) => socket.once('data', () => resolve()));
+    socket.write(Buffer.from([0xff, 0x80, 0, 0, 0, 0]));
+    await closed;
+    assert.equal((await rawRequest(inst.port, 'GET', '/api/v1/state')).status, 200);
+  });
+});
+
+test('Hardening: repeated wrong player PINs and GM tokens are locked for a while', async () => {
+  await withServer({ RPX_GM_TOKEN: 'rpx-hardening-token-123456' }, async ({ inst }) => {
+    const post = (route: string, body: unknown) =>
+      rawRequest(inst.port, 'POST', route, JSON_HEADERS, JSON.stringify(body));
+    const state = JSON.parse((await rawRequest(inst.port, 'GET', '/api/v1/state')).text);
+    const characterId = state.characters[0].id;
+    await post(`/api/v1/characters/${characterId}/pin`, { pin: '4711' });
+
+    // A correct login does not use up an attempt
+    for (let i = 0; i < 4; i++) {
+      assert.equal((await post('/api/v1/play/auth', { characterId, pin: '0000' })).status, 401);
+    }
+    assert.equal((await post('/api/v1/play/auth', { characterId, pin: '4711' })).status, 200);
+    assert.equal((await post('/api/v1/play/auth', { characterId, pin: '0000' })).status, 401);
+    assert.equal((await post('/api/v1/play/auth', { characterId, pin: '4711' })).status, 429);
+    const padded = await post('/api/v1/play/auth', { characterId: ` ${characterId} `, pin: '4711' });
+    assert.equal(padded.status, 429);
+
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await post('/api/v1/gm/auth', { token: 'wrong' })).status, 401);
+    }
+    assert.equal((await post('/api/v1/gm/auth', { token: 'wrong' })).status, 429);
+  });
+});
+
+test('Hardening: resetting a campaign keeps a restorable ZIP of the previous state', async () => {
+  await withServer({}, async ({ inst, tmpDir }) => {
+    await rawRequest(
+      inst.port,
+      'POST',
+      '/api/v1/actions',
+      JSON_HEADERS,
+      JSON.stringify({ type: 'world.update', patch: { name: 'Vor dem Zurücksetzen' } })
+    );
+    assert.equal((await rawRequest(inst.port, 'POST', '/api/v1/session/reset')).status, 200);
+    const backups = path.join(tmpDir, 'backups');
+    const zips = fs.readdirSync(backups).filter((name) => name.startsWith('before_reset_'));
+    assert.equal(zips.length, 1);
+    const restored = importCampaignZip(fs.readFileSync(path.join(backups, zips[0])), {
+      activate: false,
+    });
+    assert.equal(restored.state.world.name, 'Vor dem Zurücksetzen');
+  });
+});
+
+test('Hardening: AI results are applied to the current state and dropped after a campaign switch', async () => {
+  await withServer({ GEMINI_API_KEY: 'test-key-not-real' }, async ({ inst }) => {
+    const realFetch = globalThis.fetch;
+    let release = () => {};
+    let called = () => {};
+    globalThis.fetch = (async () => {
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      called();
+      await gate;
+      const text = JSON.stringify({ plotTitle: 'KI-Notiz', plotSummary: 'Zusammenfassung' });
+      return new Response(
+        JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text }] } }] }),
+        { status: 200, headers: JSON_HEADERS }
+      );
+    }) as unknown as typeof fetch;
+    const readState = async () =>
+      JSON.parse((await rawRequest(inst.port, 'GET', '/api/v1/state')).text) as {
+        world: { name: string };
+        plotLog: Array<{ title: string }>;
+      };
+    try {
+      const reached = new Promise<void>((resolve) => (called = resolve));
+      const first = rawRequest(inst.port, 'POST', '/api/v1/ai/biograph', JSON_HEADERS, '{}');
+      await reached;
+      await rawRequest(
+        inst.port,
+        'POST',
+        '/api/v1/actions',
+        JSON_HEADERS,
+        JSON.stringify({ type: 'world.update', patch: { name: 'Währenddessen geändert' } })
+      );
+      release();
+      assert.equal((await first).status, 200);
+      const merged = await readState();
+      assert.equal(merged.world.name, 'Währenddessen geändert');
+      assert.ok(merged.plotLog.some((p) => p.title === 'KI-Notiz'));
+
+      const reachedAgain = new Promise<void>((resolve) => (called = resolve));
+      const second = rawRequest(inst.port, 'POST', '/api/v1/ai/biograph', JSON_HEADERS, '{}');
+      await reachedAgain;
+      await rawRequest(inst.port, 'POST', '/api/v1/session/reset');
+      release();
+      assert.equal((await second).status, 409);
+      assert.ok(!(await readState()).plotLog.some((p) => p.title === 'KI-Notiz'));
+    } finally {
+      release();
+      globalThis.fetch = realFetch;
+    }
+  });
+});
+
+test('Hardening: public views and the public context carry no GM-only material', async () => {
+  await withServer({}, async ({ inst }) => {
+    const act = (action: unknown) =>
+      rawRequest(inst.port, 'POST', '/api/v1/actions', JSON_HEADERS, JSON.stringify(action));
+    await rawRequest(
+      inst.port,
+      'POST',
+      '/api/v1/ai/listen',
+      JSON_HEADERS,
+      JSON.stringify({ text: 'NUR_SPIELLEITUNG am Tisch gesprochen' })
+    );
+    await act({ type: 'plot.add', title: 'NUR_SPIELLEITUNG', category: 'scene', summary: 'x' });
+    await rawRequest(
+      inst.port,
+      'POST',
+      '/api/v1/characters/char_karin/pin',
+      JSON_HEADERS,
+      JSON.stringify({ pin: '4711' })
+    );
+
+    const gm = await rawRequest(inst.port, 'GET', '/api/v1/state');
+    assert.ok(JSON.parse(gm.text).transcript.length > 0);
+    assert.ok(JSON.parse(gm.text).agents.systemPrompts.gm.length > 0);
+
+    const lan = { 'x-forwarded-for': '203.0.113.7' };
+    for (const route of ['/api/v1/state?view=stage', '/api/v1/state?view=play']) {
+      const res = await rawRequest(inst.port, 'GET', route, lan);
+      const view = JSON.parse(res.text);
+      assert.ok(!res.text.includes('NUR_SPIELLEITUNG'), route);
+      assert.equal(view.agents.systemPrompts.gm, '');
+      assert.ok(
+        view.uniqueItems.every(
+          (i: { ownerType: string; ownerId: string }) =>
+            i.ownerType === 'character' && i.ownerId !== 'char_karin'
+        )
+      );
+      assert.ok(view.locations.every((l: { triggers: object }) => !Object.keys(l.triggers).length));
+      assert.deepEqual(view.widgets, view.stage.mode === 'widget' ? view.widgets : []);
+      assert.ok(
+        view.characters.every((c: { dossier: { background: string } }) => !c.dossier.background)
+      );
+    }
+    for (const route of ['/api/v1/context', '/llms.txt', '/SKILL.md']) {
+      const res = await rawRequest(inst.port, 'GET', route, lan);
+      assert.equal(res.status, 200);
+      assert.ok(!res.text.includes('NUR_SPIELLEITUNG'), route);
+    }
+    const own = await rawRequest(inst.port, 'GET', '/api/v1/context');
+    assert.ok(own.text.includes('NUR_SPIELLEITUNG'));
+  });
+});
+
+test('Hardening: companions keep the inventory without a PIN and need the PIN once it is set', async () => {
+  await withServer({}, async ({ inst }) => {
+    const post = (route: string, body: unknown) =>
+      rawRequest(inst.port, 'POST', route, JSON_HEADERS, JSON.stringify(body));
+    const itemsOf = async (id: string, headers = {}) => {
+      const res = await rawRequest(inst.port, 'GET', '/api/v1/state?view=play', headers);
+      return JSON.parse(res.text).uniqueItems.filter((i: { ownerId: string }) => i.ownerId === id);
+    };
+    const karin = 'char_karin';
+    assert.ok((await itemsOf(karin)).length > 0, 'no PIN: anyone at the table may pick her');
+
+    await post(`/api/v1/characters/${karin}/pin`, { pin: '4711' });
+    assert.deepEqual(await itemsOf(karin), []);
+    const { token } = JSON.parse(
+      (await post('/api/v1/play/auth', { characterId: karin, pin: '4711' })).text
+    );
+    assert.ok((await itemsOf(karin, { 'X-RPX-Player-Token': token })).length > 0);
+
+    const ws = new WebSocket(`ws://127.0.0.1:${inst.port}/ws?view=play&playerToken=${token}`);
+    try {
+      const lost = new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('no auth:error received')), 5000);
+        ws.addEventListener('message', (event) => {
+          const msg = JSON.parse(String(event.data));
+          if (msg.type === 'auth:error') {
+            clearTimeout(timer);
+            resolve(msg.code);
+          }
+        });
+      });
+      await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }));
+      await post(`/api/v1/characters/${karin}/pin`, { pin: '0815' });
+      assert.equal(await lost, 'player_auth_invalid');
+    } finally {
+      ws.close();
+    }
+  });
+});
+
+test('Hardening: an imported campaign does not inherit PIN flags of the active one', async () => {
+  await withServer({}, async ({ inst }) => {
+    const post = (route: string, body: unknown) =>
+      rawRequest(inst.port, 'POST', route, JSON_HEADERS, JSON.stringify(body));
+    const exported = await fetch(`http://127.0.0.1:${inst.port}/api/v1/campaigns/export`);
+    assert.equal(exported.status, 200);
+    const zip = Buffer.from(await exported.arrayBuffer());
+    const { characters } = JSON.parse((await rawRequest(inst.port, 'GET', '/api/v1/state')).text);
+    await post(`/api/v1/characters/${characters[0].id}/pin`, { pin: '4711' });
+    const flagged = JSON.parse((await rawRequest(inst.port, 'GET', '/api/v1/state')).text);
+    assert.equal(flagged.characters[0].hasPin, true);
+
+    const imported = importCampaignZip(zip, { activate: true });
+    assert.ok(imported.state.characters.every((c) => !c.hasPin));
+  });
 });

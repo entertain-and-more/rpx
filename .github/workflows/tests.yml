@@ -54,5 +54,27 @@ jobs:
       - name: Run full test suite (engine + A1-A5 server security/persistence)
         run: bun run test
 
+      - name: Dependencies resolve with npm alone
+        run: npm install --dry-run --no-audit --no-fund
+
+      - name: One-click start (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PORT: "3977"
+          RPX_NO_BROWSER: "1"
+          RPX_DATA_DIR: ${{ runner.temp }}\rpx-data
+        run: |
+          $log = "$env:RUNNER_TEMP\start.log"
+          $p = Start-Process cmd -ArgumentList '/c', "START_RPX.bat < NUL > $log 2>&1" -PassThru -WindowStyle Hidden
+          $ok = $false
+          for ($i = 0; $i -lt 90 -and -not $ok; $i++) {
+            Start-Sleep -Seconds 1
+            try { $ok = (Invoke-WebRequest "http://127.0.0.1:$env:PORT/" -TimeoutSec 2).StatusCode -eq 200 } catch {}
+          }
+          taskkill /PID $p.Id /T /F
+          if (-not $ok) { Get-Content $log; exit 1 }
+          exit 0
+
       - name: Verify clean script
         run: bun run clean

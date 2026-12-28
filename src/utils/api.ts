@@ -55,6 +55,7 @@ export interface SafeJsonResult<T> {
 const GM_TOKEN_STORAGE_KEY = 'rpx_v2_gm_token';
 let inMemoryGmToken: string | null = null;
 const gmAuthListeners = new Set<() => void>();
+const gmTokenListeners = new Set<() => void>();
 
 export function getGmToken(): string | null {
   if (inMemoryGmToken) return inMemoryGmToken;
@@ -74,6 +75,7 @@ export function getGmToken(): string | null {
 
 export function setGmToken(token: string | null): void {
   const clean = token?.trim() || null;
+  const changed = clean !== getGmToken();
   inMemoryGmToken = clean;
   try {
     if (typeof sessionStorage !== 'undefined') {
@@ -86,6 +88,15 @@ export function setGmToken(token: string | null): void {
   } catch {
     // Ignore storage unavailability
   }
+  if (changed) {
+    for (const listener of gmTokenListeners) listener();
+  }
+}
+
+/** Notifies after login and logout, so open connections can take on the new role. */
+export function onGmTokenChange(listener: () => void): () => void {
+  gmTokenListeners.add(listener);
+  return () => gmTokenListeners.delete(listener);
 }
 
 export function clearGmToken(): void {

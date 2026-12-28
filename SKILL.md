@@ -32,10 +32,11 @@ description: >-
 
 ## 2. Authentication Model
 
-- **Loopback Convenience (`127.0.0.1` / `::1`):** Mutating GM endpoints work directly on loopback without extra headers unless forwarded via proxy headers (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`) or `RPX_GM_REQUIRE_TOKEN_ON_LOOPBACK=1`.
+- **Loopback Convenience (`127.0.0.1` / `::1`):** Mutating GM endpoints work directly on loopback without extra headers unless forwarded via proxy headers (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`), opened under a host name other than `localhost` / `127.0.0.1` / `[::1]`, triggered by a page of another origin, or `RPX_GM_REQUIRE_TOKEN_ON_LOOPBACK=1` is set.
 - **LAN / Agent Access (`Authorization: Bearer <token>`):** All mutating or privileged GM routes (`POST/PUT/PATCH/DELETE` on `/api/v1/actions`, `/api/v1/sfx`, `/api/v1/python/run`, `/api/v1/stage/widgets`, `/api/v1/session/reset`, `/api/v1/characters/:id/pin`, `/api/v1/workspace/files*`, `/api/v1/uploads/audio`, `/api/v1/worlds/snapshot*`, `/api/v1/campaigns*`, `/api/v1/ai/*`) and WebSocket `action` / `sfx:trigger` frames require `Authorization: Bearer <RPX_GM_TOKEN>`, `X-RPX-GM-Token`, or the `HttpOnly` cookie obtained via `POST /api/v1/gm/auth`.
 - **GM Token Source:** Configure `RPX_GM_TOKEN` in environment or inspect auto-generated token in `data/.gm_token` (or `GET /api/v1/gm/status` from localhost).
-- **State Confidentiality Filtering (`GET /api/v1/state`, `WS /ws`, `POST /api/v1/play/action`):** Server filters `chat` per authenticated client role. GM sees all messages; `/stage` (`?view=stage` or unauthenticated) never receives `isPrivate` / `whisper` entries; authenticated `/play` players (`X-RPX-Player-Token`, `Authorization: Bearer <playerToken>`, or `?playerToken=`) see only public messages plus private whispers where they are sender or recipient.
+- **State Confidentiality Filtering (`GET /api/v1/state`, `WS /ws`, `POST /api/v1/play/action`):** Server filters `chat` per authenticated client role. GM sees all messages; `/stage` (`?view=stage` or unauthenticated) never receives `isPrivate` / `whisper` entries; authenticated `/play` players (`X-RPX-Player-Token`, `Authorization: Bearer <playerToken>`, or `?playerToken=`) see only public messages plus private whispers where they are sender or recipient. Table transcript, plot notes, snapshots, AI prompts, handouts, location triggers, prepared widgets, items not shown on stage and private dossier fields are GM-only; players also see their own items and dossier.
+- **Login Throttling:** After 5 failed attempts per address, the login routes `POST /api/v1/gm/auth` and `POST /api/v1/play/auth` (per character) answer `429` with `Retry-After` for up to 60 seconds. Requests that carry the GM token directly are not throttled, so a self-chosen `RPX_GM_TOKEN` must be long and random.
 - **Player Companion Separation:** `/play` authenticates per character via `POST /api/v1/play/auth` `{ characterId, pin }` and dispatches player whispers/polls/rolls via `POST /api/v1/play/action` using the returned player Bearer token.
 
 ## 3. Core API Contract
@@ -46,7 +47,7 @@ description: >-
 | `GET /api/v1/gm/status` | Public | Auth state, offline/online AI state, models, campaigns (`gmToken` loopback-only) |
 | `POST /api/v1/gm/auth`, `POST /api/v1/gm/logout` | Public | Exchange GM token for `HttpOnly` cookie session / revoke |
 | `GET /api/v1/state` | Public / Role-Filtered | `SessionState` JSON filtered by caller role (GM: all; Player token: public + own whispers; `/stage`/unauth: public only) |
-| `GET /api/v1/context?since=<n>` | Public | Token-saving delta briefing (`briefingText`, `structured`, token savings, excludes private whispers) |
+| `GET /api/v1/context?since=<n>` | Public / Role-Filtered | Token-saving delta briefing (`briefingText`, `structured`, token savings, excludes private whispers). Agents on another machine need the GM token to see the table transcript |
 | `POST /api/v1/actions` | GM | Apply deterministic `StateAction` and persist atomically + per-role filtered WS broadcast |
 | `POST /api/v1/python/run` | GM + `RPX_ENABLE_PYTHON_RUNNER=1` | Execute AST-filtered Python 3 widget script for trusted GM inputs (`403` when disabled) |
 | `POST /api/v1/stage/widgets` | GM | Push sanitized HTML/SVG/image widget to `/stage` |

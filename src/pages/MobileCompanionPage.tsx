@@ -22,6 +22,10 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
   const { state, error } = useSessionSync({
     view: 'play',
     playerToken: authTokens[selectedCharId] ?? null,
+    onPlayerAuthLost: (token) =>
+      setAuthTokens((prev) =>
+        Object.fromEntries(Object.entries(prev).filter(([, value]) => value !== token))
+      ),
   });
   const [pinInput, setPinInput] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
@@ -71,6 +75,8 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
         throw new Error(res.error || 'Falscher Spieler-PIN.');
       }
       setAuthTokens((prev) => ({ ...prev, [char.id]: res.data!.token! }));
+      // The preselected character may not exist in this campaign
+      setSelectedCharId(char.id);
       setPinInput('');
       setActionError(null);
     } catch (err) {
