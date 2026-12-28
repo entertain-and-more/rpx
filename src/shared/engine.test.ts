@@ -10,12 +10,13 @@ import {
   filterStateForViewer,
   formatDirectSpeech,
   isInterjectionAllowed,
+  repairSubMaps,
   rollDice,
   sanitizeWidgetContent,
   sortMissions,
 } from './engine.ts';
 import { createSeedState } from './seed.ts';
-import type { SessionState } from './types.ts';
+import type { SessionState, SubMap } from './types.ts';
 import { parseSafeJsonText } from '../utils/api.ts';
 import { hashPin, issuePlayerToken, verifyPinHash, verifyPlayerToken } from '../../server/auth.ts';
 import { PythonRunnerDisabledError, runSandboxedPython } from '../../server/pythonRunner.ts';
@@ -472,6 +473,8 @@ test('sub maps keep places and tokens in step and stay hidden from players until
   const publicView = () => filterStateForViewer(state, { role: 'stage' });
   act({ type: 'stage.showMap' });
   assert.deepEqual(publicView().world.subMaps, []);
+  assert.ok(!JSON.stringify(publicView()).includes('map_crypt'), 'no trace of the hidden map');
+  assert.equal(publicView().characters.find((c) => c.id === 'char_karin')!.mapX, undefined);
   assert.ok(!publicView().locations.some((l) => l.id === 'loc_crypt'));
 
   act({ type: 'stage.showMap', mapId: 'map_crypt' });
@@ -482,6 +485,7 @@ test('sub maps keep places and tokens in step and stay hidden from players until
   act({ type: 'stage.showMap' });
   act({ type: 'location.enter', locationId: 'loc_crypt', targetView: 'exterior' });
   assert.ok(publicView().locations.some((l) => l.id === 'loc_crypt'), 'the current place is public');
+  assert.ok(!JSON.stringify(publicView()).includes('map_crypt'));
   act({ type: 'location.leave', locationId: 'loc_crypt' });
   assert.equal(state.stage.activeMapId, 'map_crypt');
 
@@ -490,6 +494,20 @@ test('sub maps keep places and tokens in step and stay hidden from players until
   assert.equal(karin().mapId, 'map_crypt');
   act({ type: 'world.update', patch: { name: 'Neu', subMaps: [] } });
   assert.equal(state.world.subMaps?.length, 1);
+
+  // Places on an unknown map would be invisible, so they go to the world map
+  act({ type: 'location.update', locationId: 'loc_crypt', patch: { mapId: 'map_gone' } });
+  assert.equal(state.locations.find((l) => l.id === 'loc_crypt')!.mapId, undefined);
+  act({ type: 'location.update', locationId: 'loc_crypt', patch: { mapId: 'map_crypt' } });
+
+  const damaged = (subMaps: unknown) =>
+    repairSubMaps({ ...state, world: { ...state.world, subMaps: subMaps as SubMap[] } });
+  for (const subMaps of [{}, 'x', [null, { id: 'map_crypt', name: 'Ohne Bild' }]]) {
+    const repaired = damaged(subMaps);
+    assert.ok(!repaired.world.subMaps?.length);
+    assert.equal(repaired.locations.find((l) => l.id === 'loc_crypt')!.mapId, undefined);
+    assert.equal(repaired.stage.activeMapId, undefined);
+  }
 
   act({ type: 'map.delete', mapId: 'map_crypt' });
   assert.equal(state.stage.activeMapId, undefined);

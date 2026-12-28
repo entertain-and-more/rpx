@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { SessionState, WorldSnapshotMeta } from '../src/shared/types.ts';
 import { createSeedState } from '../src/shared/seed.ts';
-import { createId } from '../src/shared/engine.ts';
+import { createId, repairSubMaps } from '../src/shared/engine.ts';
 import {
   clearAllCharacterPins,
   getPinProtectedCharacterIds,
@@ -216,7 +216,7 @@ function isValidSessionState(parsed: unknown): parsed is SessionState {
 
 function hydrateSessionState(parsed: SessionState): SessionState {
   const defaults = createSeedState();
-  return attachPinFlags({
+  const hydrated: SessionState = {
     ...defaults,
     ...parsed,
     transcript: Array.isArray(parsed.transcript) ? parsed.transcript : [],
@@ -228,7 +228,8 @@ function hydrateSessionState(parsed: SessionState): SessionState {
         ...(parsed.agents?.systemPrompts ?? {}),
       },
     },
-  });
+  };
+  return attachPinFlags(repairSubMaps(hydrated));
 }
 
 export function attachPinFlags(state: SessionState): SessionState {

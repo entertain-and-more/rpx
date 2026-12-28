@@ -321,7 +321,37 @@ export function isChatMessageVisibleToViewer(
 
 /** Sub maps are always embedded, so showing one never makes a player's device load a foreign address. */
 export function subMapImageSrc(map: SubMap): string {
-  return `data:image/jpeg;base64,${map.image.slice(map.image.indexOf(',') + 1)}`;
+  return `data:image/jpeg;base64,${encodeURI(map.image.slice(map.image.indexOf(',') + 1))}`;
+}
+
+function isUsableSubMap(map: SubMap): boolean {
+  return (
+    typeof map?.id === 'string' &&
+    map.id !== '' &&
+    typeof map.name === 'string' &&
+    map.name !== '' &&
+    typeof map.image === 'string' &&
+    /^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+$/.test(map.image)
+  );
+}
+
+/** Drops unusable sub maps and sends everything on a missing one back to the world map. */
+export function repairSubMaps(state: SessionState): SessionState {
+  const subMaps = Array.isArray(state.world.subMaps)
+    ? state.world.subMaps.filter(isUsableSubMap)
+    : undefined;
+  const isKnown = (id?: string) => !id || !!subMaps?.some((m) => m.id === id);
+  return {
+    ...state,
+    world: { ...state.world, subMaps },
+    stage: isKnown(state.stage.activeMapId)
+      ? state.stage
+      : { ...state.stage, activeMapId: undefined },
+    locations: state.locations.map((l) => (isKnown(l.mapId) ? l : { ...l, mapId: undefined })),
+    characters: state.characters.map((c) =>
+      isKnown(c.mapId) ? c : { ...c, mapId: undefined, mapX: undefined, mapY: undefined }
+    ),
+  };
 }
 
 export function filterStateForViewer(
@@ -342,6 +372,11 @@ export function filterStateForViewer(
       : undefined;
   // Other sub maps and the places on them would give away what is still ahead
   const shownMapId = state.stage.mode === 'map' ? state.stage.activeMapId : undefined;
+  const publicCharacters = state.characters.map((c) =>
+    !c.mapId || c.mapId === shownMapId
+      ? c
+      : { ...c, mapId: undefined, mapX: undefined, mapY: undefined }
+  );
   const shownItem =
     state.stage.mode === 'item'
       ? state.uniqueItems.find((i) => i.id === state.stage.activeItemId) ?? state.uniqueItems[0]
@@ -369,13 +404,19 @@ export function filterStateForViewer(
     },
     // Prepared widgets and handouts stay hidden until the GM shows them
     widgets: shownWidget ? [shownWidget] : [],
+    stage: { ...state.stage, activeMapId: shownMapId },
     world: {
       ...state.world,
       subMaps: state.world.subMaps?.filter((m) => m.id === shownMapId),
     },
     locations: state.locations
       .filter((l) => !l.mapId || l.mapId === shownMapId || l.id === state.stage.activeLocationId)
-      .map((l) => ({ ...l, handouts: [], triggers: {} })),
+      .map((l) => ({
+        ...l,
+        mapId: l.mapId === shownMapId ? l.mapId : undefined,
+        handouts: [],
+        triggers: {},
+      })),
     typicalItems: [],
     uniqueItems: state.uniqueItems.filter(
       (item) =>
@@ -383,7 +424,7 @@ export function filterStateForViewer(
         (item.ownerType === 'character' &&
           (item.ownerId === ownId || openCharacterIds.has(item.ownerId)))
     ),
-    characters: state.characters.map((c) =>
+    characters: publicCharacters.map((c) =>
       c.id === ownId
         ? c
         : {
@@ -579,9 +620,7 @@ export function applyStateAction(
         name: String(action.map?.name ?? '').trim().slice(0, 80),
         image: String(action.map?.image ?? ''),
       };
-      if (!map.id || !map.name || !/^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+$/.test(map.image)) {
-        return base;
-      }
+      if (!isUsableSubMap(map)) return base;
       const subMaps = base.world.subMaps ?? [];
       return {
         ...base,
@@ -796,18 +835,18 @@ export function applyStateAction(
     }
 
     case 'location.add':
-      return {
+      return repairSubMaps({
         ...base,
         locations: [...base.locations, action.location],
-      };
+      });
 
     case 'location.update':
-      return {
+      return repairSubMaps({
         ...base,
         locations: base.locations.map((l) =>
           l.id === action.locationId ? { ...l, ...action.patch } : l
         ),
-      };
+      });
 
     case 'character.patch':
       return {
@@ -827,10 +866,10 @@ export function applyStateAction(
       };
 
     case 'character.add':
-      return {
+      return repairSubMaps({
         ...base,
         characters: [...base.characters, action.character],
-      };
+      });
 
     case 'character.delete':
       return {
