@@ -29,6 +29,8 @@ import { CharactersTab } from '../components/gm/CharactersTab';
 import { MissionsRulesTab } from '../components/gm/MissionsRulesTab';
 import { MixerWidgetsTab } from '../components/gm/MixerWidgetsTab';
 import { AgentsApiTab } from '../components/gm/AgentsApiTab';
+import { t, msg } from '../i18n';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 
 interface GmConsolePageProps {
   onNavigate: (path: string) => void;
@@ -37,12 +39,12 @@ interface GmConsolePageProps {
 type GmNavId = 'director' | 'world' | 'characters' | 'rules' | 'mixer' | 'agents';
 
 const NAV_ITEMS: Array<{ id: GmNavId; label: string; icon: typeof Radio }> = [
-  { id: 'director', label: 'Regie & Chat', icon: Radio },
-  { id: 'world', label: 'Welt & Karte', icon: Map },
-  { id: 'characters', label: 'Biograph & Figuren', icon: BookOpen },
-  { id: 'rules', label: 'Missionen & Regeln', icon: Sliders },
-  { id: 'mixer', label: 'Mischpult & Bühne', icon: Volume2 },
-  { id: 'agents', label: 'KI & Schnittstelle', icon: Bot },
+  { id: 'director', label: msg('Regie & Chat'), icon: Radio },
+  { id: 'world', label: msg('Welt & Karte'), icon: Map },
+  { id: 'characters', label: msg('Biograph & Figuren'), icon: BookOpen },
+  { id: 'rules', label: msg('Missionen & Regeln'), icon: Sliders },
+  { id: 'mixer', label: msg('Mischpult & Bühne'), icon: Volume2 },
+  { id: 'agents', label: msg('KI & Schnittstelle'), icon: Bot },
 ];
 
 export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
@@ -90,13 +92,13 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
         body: JSON.stringify({ token: trimmed }),
       });
       if (!res.ok) {
-        throw new Error(res.error || 'Ungültiger GM-Zugangs-Token.');
+        throw new Error(res.error || t('Ungültiger GM-Zugangs-Token.'));
       }
       setGmToken(trimmed);
       setGmTokenInput('');
       await handleCampaignChanged();
     } catch (err) {
-      setGmAuthError(err instanceof Error ? err.message : 'Anmeldung fehlgeschlagen.');
+      setGmAuthError(err instanceof Error ? err.message : t('Anmeldung fehlgeschlagen.'));
     } finally {
       setGmAuthBusy(false);
     }
@@ -108,7 +110,7 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
   if (!state) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] p-6 text-sm text-[var(--fg-muted)]">
-        {error ? `Verbindungsfehler: ${error}` : 'Lade Chronik Studio...'}
+        {error ? t('Verbindungsfehler: {error}', { error: t(error) }) : t('Lade Chronik Studio...')}
       </div>
     );
   }
@@ -125,7 +127,7 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
           </span>
         </div>
 
-        <nav aria-label="Hauptnavigation" className="flex-1 space-y-1 p-3">
+        <nav aria-label={t('Hauptnavigation')} className="flex-1 space-y-1 p-3">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
@@ -140,7 +142,7 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{label}</span>
+                <span>{t(label)}</span>
               </button>
             );
           })}
@@ -149,7 +151,7 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
         {/* Bottom Tabletop Views & Sync */}
         <div className="space-y-2 border-t border-[var(--border)] p-3.5 text-xs">
           <div className="text-[11px] font-medium text-[var(--fg-subtle)]">
-            Synchronisierte Ansichten
+            {t('Synchronisierte Ansichten')}
           </div>
           <button
             type="button"
@@ -158,7 +160,7 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
           >
             <span className="flex items-center gap-2">
               <MonitorPlay className="h-3.5 w-3.5 text-[var(--accent)]" />
-              Spieler-Bühne
+              {t('Spieler-Bühne')}
             </span>
             <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">/stage</span>
           </button>
@@ -169,12 +171,12 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
           >
             <span className="flex items-center gap-2">
               <Smartphone className="h-3.5 w-3.5" />
-              Smartphone-View
+              {t('Smartphone-View')}
             </span>
             <span className="font-mono-tabular text-[11px] text-[var(--fg-subtle)]">/play</span>
           </button>
           <div className="flex items-center justify-between pt-1 text-[11px] text-[var(--fg-subtle)]">
-            <span>{connected ? 'Echtzeit-Sync aktiv' : 'Verbinde neu...'}</span>
+            <span>{connected ? t('Echtzeit-Sync aktiv') : t('Verbinde neu...')}</span>
             <span className="font-mono-tabular">{state.world.inGameTime}</span>
           </div>
         </div>
@@ -192,16 +194,17 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
               {state.world.name}
             </span>
             <span className="text-[var(--fg-subtle)]" aria-hidden="true">/</span>
-            <span className="font-medium text-[var(--fg)] truncate">{currentTabMeta.label}</span>
+            <span className="font-medium text-[var(--fg)] truncate">{t(currentTabMeta.label)}</span>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <LanguageSwitch />
             {gmStatus && (
               <>
                 <button
                   type="button"
                   onClick={() => setActiveTab('world')}
-                  title="Aktive Kampagne & Welt-Verwaltung"
+                  title={t('Aktive Kampagne & Welt-Verwaltung')}
                   className="hidden md:flex items-center gap-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1 text-xs text-[var(--fg)] hover:border-[var(--accent)] max-w-[200px]"
                 >
                   <FolderKanban className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
@@ -212,8 +215,8 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
                   onClick={() => setActiveTab('agents')}
                   title={
                     gmStatus.offlineMode
-                      ? gmStatus.hint || 'Offline-Modus: ohne GEMINI_API_KEY lokal aktiv'
-                      : `Gemini-KI bereit (${gmStatus.models.text})`
+                      ? t(gmStatus.hint ?? '') || t('Offline-Modus: ohne GEMINI_API_KEY lokal aktiv')
+                      : t('Gemini-KI bereit ({model})', { model: gmStatus.models.text })
                   }
                   className={`hidden sm:flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
                     gmStatus.offlineMode
@@ -224,12 +227,12 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
                   {gmStatus.offlineMode ? (
                     <>
                       <WifiOff className="h-3.5 w-3.5 shrink-0" />
-                      <span>Offline-Modus · Lokal</span>
+                      <span>{t('Offline-Modus · Lokal')}</span>
                     </>
                   ) : (
                     <>
                       <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                      <span>KI bereit</span>
+                      <span>{t('KI bereit')}</span>
                     </>
                   )}
                 </button>
@@ -238,7 +241,7 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
             <div className="hidden xl:flex items-center gap-2 text-xs text-[var(--fg-muted)]">
               <Compass className="h-3.5 w-3.5 text-[var(--accent)]" />
               <span className="truncate max-w-[170px]">
-                {state.locations.find((l) => l.id === state.stage.activeLocationId)?.name ?? 'Weltkarte'}
+                {state.locations.find((l) => l.id === state.stage.activeLocationId)?.name ?? t('Weltkarte')}
               </span>
             </div>
             <button
@@ -246,7 +249,7 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
               onClick={() => onNavigate('/stage')}
               className="rounded-md bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] transition-colors whitespace-nowrap shrink-0"
             >
-              Bühne anzeigen
+              {t('Bühne anzeigen')}
             </button>
           </div>
         </header>
@@ -264,16 +267,16 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
                   : 'text-[var(--fg-muted)]'
               }`}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
 
         {error && (
           <div className="flex items-center justify-between border-b border-red-500/30 bg-red-950/40 px-5 py-2 text-xs text-red-200">
-            <span>Hinweis: {error}</span>
+            <span>{t('Hinweis: {message}', { message: t(error) })}</span>
             <button type="button" onClick={clearError} className="underline">
-              Ausblenden
+              {t('Ausblenden')}
             </button>
           </div>
         )}
@@ -331,20 +334,23 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Spielleiter LAN-Anmeldung"
+          aria-label={t('Spielleiter LAN-Anmeldung')}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
         >
           <div className="w-full max-w-md rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] p-5 shadow-2xl space-y-4">
+            <div className="flex justify-end">
+              <LanguageSwitch />
+            </div>
             <div className="flex items-start gap-3 border-b border-[var(--border)] pb-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]">
                 <Lock className="h-4 w-4" />
               </div>
               <div>
                 <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                  Spielleiter-Zugang im LAN schützen
+                  {t('Spielleiter-Zugang im LAN schützen')}
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--fg-muted)]">
-                  Du greifst über das Netzwerk auf das Regiepult zu. Bitte gib das GM-Token aus dem Server-Terminal (oder dem Tab „KI &amp; Schnittstelle“ auf dem Host) ein.
+                  {t('Du greifst über das Netzwerk auf das Regiepult zu. Bitte gib das GM-Token aus dem Server-Terminal (oder dem Tab „KI & Schnittstelle“ auf dem Host) ein.')}
                 </p>
               </div>
             </div>
@@ -356,7 +362,7 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
                   className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[var(--fg)]"
                 >
                   <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  GM-Zugangs-Token
+                  {t('GM-Zugangs-Token')}
                 </label>
                 <input
                   id="gm-lan-token-input"
@@ -365,13 +371,13 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
                   autoFocus
                   value={gmTokenInput}
                   onChange={(e) => setGmTokenInput(e.target.value)}
-                  placeholder="rpx-gm-token einfügen..."
+                  placeholder={t('rpx-gm-token einfügen...')}
                   className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg)] px-3 py-2 font-mono-tabular text-xs text-[var(--fg)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               {gmAuthError && (
                 <div className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-                  {gmAuthError}
+                  {t(gmAuthError)}
                 </div>
               )}
               <button
@@ -380,19 +386,19 @@ export function GmConsolePage({ onNavigate }: GmConsolePageProps) {
                 className="flex w-full items-center justify-center gap-1.5 rounded bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
               >
                 <ShieldCheck className="h-4 w-4" />
-                {gmAuthBusy ? 'Prüfe Zugang...' : 'Regiepult freischalten'}
+                {gmAuthBusy ? t('Prüfe Zugang...') : t('Regiepult freischalten')}
               </button>
             </form>
 
             <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-[var(--fg-muted)]">
-              <span>Als Spieler oder auf dem Beamer?</span>
+              <span>{t('Als Spieler oder auf dem Beamer?')}</span>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => onNavigate('/stage')}
                   className="text-[var(--accent)] hover:underline"
                 >
-                  Zur Bühne (/stage)
+                  {t('Zur Bühne (/stage)')}
                 </button>
                 <button
                   type="button"

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Safe JSON parsing and fetch utilities that never leak raw
  * `Unexpected token '<', "<!doctype "... is not valid JSON` errors to the UI,
@@ -138,8 +139,8 @@ export function parseSafeJsonText<T = Record<string, unknown>>(
       data: null,
       error:
         status >= 500
-          ? `Server antwortet vorübergehend nicht (HTTP ${status}). Bitte kurz erneut versuchen.`
-          : 'API-Antwort enthielt HTML statt JSON (Server startet ggf. neu oder Route nicht erreichbar).',
+          ? t('Server antwortet vorübergehend nicht (HTTP {status}). Bitte kurz erneut versuchen.', { status })
+          : t('API-Antwort enthielt HTML statt JSON (Server startet ggf. neu oder Route nicht erreichbar).'),
     };
   }
 
@@ -148,7 +149,7 @@ export function parseSafeJsonText<T = Record<string, unknown>>(
       ok: status >= 200 && status < 300,
       status,
       data: null,
-      error: status >= 200 && status < 300 ? null : `Leere Server-Antwort (HTTP ${status}).`,
+      error: status >= 200 && status < 300 ? null : t('Leere Server-Antwort (HTTP {status}).', { status }),
     };
   }
 
@@ -161,13 +162,13 @@ export function parseSafeJsonText<T = Record<string, unknown>>(
     };
     const ok = status >= 200 && status < 300;
     const message = parsed?.hint && parsed?.offlineMode
-      ? `${parsed.error || 'Offline-Modus aktiv.'} ${parsed.hint}`.trim()
+      ? `${parsed.error || t('Offline-Modus aktiv.')} ${parsed.hint}`.trim()
       : parsed?.error;
     return {
       ok,
       status,
       data: parsed,
-      error: ok ? null : message || `Anfrage fehlgeschlagen (HTTP ${status}).`,
+      error: ok ? null : message || t('Anfrage fehlgeschlagen (HTTP {status}).', { status }),
       code: parsed?.code,
       offlineMode: parsed?.offlineMode,
       hint: parsed?.hint,
@@ -177,7 +178,7 @@ export function parseSafeJsonText<T = Record<string, unknown>>(
       ok: false,
       status,
       data: null,
-      error: `Ungültige Server-Antwort (HTTP ${status}).`,
+      error: t('Ungültige Server-Antwort (HTTP {status}).', { status }),
     };
   }
 }
@@ -207,7 +208,7 @@ export async function fetchJson<T = Record<string, unknown>>(
     ok: false,
     status: 0,
     data: null,
-    error: 'Netzwerkverbindung unterbrochen.',
+    error: t('Netzwerkverbindung unterbrochen.'),
   };
 
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -235,7 +236,7 @@ export async function fetchJson<T = Record<string, unknown>>(
         ok: false,
         status: 0,
         data: null,
-        error: err instanceof Error ? err.message : 'Verbindungsfehler zum Server.',
+        error: err instanceof Error ? err.message : t('Verbindungsfehler zum Server.'),
       };
     }
 

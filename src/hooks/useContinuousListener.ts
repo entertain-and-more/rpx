@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchJson } from '../utils/api';
 import { audioEngine } from '../utils/audioEngine';
+import { t } from '../i18n';
 
 interface ListenApiResponse {
   ok?: boolean;
@@ -46,16 +47,16 @@ export function useContinuousListener(options: { ttsVolume: number }) {
 
   const handleListenResponse = useCallback((data: ListenApiResponse | null, errMsg: string | null) => {
     if (errMsg || !data?.ok) {
-      setError(errMsg || data?.error || 'Fehler bei der Auswertung.');
+      setError(errMsg || data?.error || t('Fehler bei der Auswertung.'));
       return;
     }
     setError(null);
     if (data.skipped) return;
 
     if (data.interjected && data.speaker) {
-      setLastStatus(`${data.speaker} mischte sich ein (${data.reason || 'Rolle passt'}).`);
+      setLastStatus(t('{speaker} mischte sich ein ({reason}).', { speaker: data.speaker, reason: data.reason || t('Rolle passt') }));
     } else if (data.reason) {
-      setLastStatus(`Still zugehört: ${data.reason}`);
+      setLastStatus(t('Still zugehört: {reason}', { reason: data.reason }));
     }
 
     if (data.ttsAudioBase64) {
@@ -165,7 +166,7 @@ export function useContinuousListener(options: { ttsVolume: number }) {
       streamRef.current = stream;
       activeRef.current = true;
       setListening(true);
-      setLastStatus('Dauerzuhörmodus aktiv — Mikrofon wartet auf Sprache am Tisch.');
+      setLastStatus(t('Dauerzuhörmodus aktiv — Mikrofon wartet auf Sprache am Tisch.'));
 
       const AudioCtx =
         window.AudioContext ||
@@ -234,7 +235,7 @@ export function useContinuousListener(options: { ttsVolume: number }) {
       rafRef.current = requestAnimationFrame(monitor);
     } catch {
       stopListening();
-      setError('Mikrofonzugriff nicht verfügbar. Du kannst Aussagen auch direkt im Live-Transkript eingeben.');
+      setError(t('Mikrofonzugriff nicht verfügbar. Du kannst Aussagen auch direkt im Live-Transkript eingeben.'));
     }
   }, [startSegmentRecorder, stopListening]);
 

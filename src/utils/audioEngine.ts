@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 class StudioAudioEngine {
   private ctx: AudioContext | null = null;
   private decodedCache = new Map<string, AudioBuffer>();
@@ -92,7 +93,7 @@ class StudioAudioEngine {
         let audioBuffer = this.decodedCache.get(src);
         if (!audioBuffer) {
           const resp = await fetch(src);
-          if (!resp.ok) throw new Error('Audio konnte nicht geladen werden.');
+          if (!resp.ok) throw new Error(t('Audio konnte nicht geladen werden.'));
           const arr = await resp.arrayBuffer();
           audioBuffer = await ctx.decodeAudioData(arr);
           this.decodedCache.set(src, audioBuffer);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionState, StateAction } from '../shared/types';
 import { audioEngine } from '../utils/audioEngine';
 import { fetchJson, getGmToken, onGmTokenChange } from '../utils/api';
+import { t } from '../i18n';
 
 export function useSessionSync(options?: {
   enableAudioPlayback?: boolean;
@@ -68,7 +69,7 @@ export function useSessionSync(options?: {
         setState(res.data);
         setError(null);
       } else {
-        setError(res.error || 'Verbindungsfehler');
+        setError(res.error || t('Verbindungsfehler'));
         stateRetryTimer = window.setTimeout(loadInitialState, 2500);
       }
     }
@@ -183,7 +184,7 @@ export function useSessionSync(options?: {
       }
     );
     if (!res.ok) {
-      setError(res.error || 'Aktion fehlgeschlagen');
+      setError(res.error || t('Aktion fehlgeschlagen'));
       return null;
     }
     if (res.data?.state) {

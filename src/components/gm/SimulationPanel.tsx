@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Clock, Compass, Play, Pause, Swords, Zap } from 'lucide-react';
 import type { SessionState, StateAction } from '../../shared/types';
 import { calculateMapDistanceKm, calculateTravelPlan } from '../../shared/engine';
+import { t, msg, formatDuration } from '../../i18n';
 
 interface SimulationPanelProps {
   state: SessionState;
@@ -65,18 +66,18 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
     .reverse()
     .find((m) => m.role === 'system' && (m.text.startsWith('[Simulation]') || m.text.startsWith('[Kampf]')));
 
-  const phaseLabels = { day: 'Tag', dusk: 'Dämmerung', night: 'Nacht' } as const;
+  const phaseLabels = { day: msg('Tag'), dusk: msg('Dämmerung'), night: msg('Nacht') } as const;
 
   return (
     <div className="space-y-3 rounded-md border border-[var(--border-strong)] bg-[var(--bg)] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fg)]">
           <Zap className="h-4 w-4 text-[var(--accent)]" />
-          Aktive Simulations-Engine (Zeit · Survival · Kampf · Reise)
+          {t('Aktive Simulations-Engine (Zeit · Survival · Kampf · Reise)')}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono-tabular text-[var(--accent)]">
-            {state.world.inGameTime} · {phaseLabels[state.stage.dayPhase]}
+            {state.world.inGameTime} · {t(phaseLabels[state.stage.dayPhase])}
           </span>
           <button
             type="button"
@@ -88,7 +89,7 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
             }`}
           >
             {autoClock ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-            {autoClock ? `Auto-Uhr aktiv (+${state.rules.realHourToGameHours}m/Min)` : 'Auto-Uhr starten'}
+            {autoClock ? t('Auto-Uhr aktiv (+{n}m/Min)', { n: state.rules.realHourToGameHours }) : t('Auto-Uhr starten')}
           </button>
         </div>
       </div>
@@ -99,7 +100,7 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 font-semibold text-[var(--fg)]">
               <Clock className="h-3.5 w-3.5 text-[var(--accent)]" />
-              Zeit &amp; Survival-Tick
+              {t('Zeit & Survival-Tick')}
             </span>
             <label className="flex cursor-pointer items-center gap-1 text-[11px] text-[var(--fg-muted)]">
               <input
@@ -108,17 +109,17 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
                 onChange={(e) => setRollEventsOnTick(e.target.checked)}
                 className="accent-[var(--accent)]"
               />
-              Zufallsereignis
+              {t('Zufallsereignis')}
             </label>
           </div>
           <p className="text-[11px] leading-relaxed text-[var(--fg-muted)]">
-            Rückt Spielzeit &amp; Tageslicht automatisch vor. Bei aktivem Survival steigen Hunger/Durst und sinkt Energie.
+            {t('Rückt Spielzeit & Tageslicht automatisch vor. Bei aktivem Survival steigen Hunger/Durst und sinkt Energie.')}
           </p>
           <div className="grid grid-cols-3 gap-1.5">
             {[
-              [15, '+15 Min'],
-              [60, '+1 Std'],
-              [360, '+6 Std'],
+              [15, msg('+15 Min')],
+              [60, msg('+1 Std')],
+              [360, msg('+6 Std')],
             ].map(([mins, label]) => (
               <button
                 key={String(mins)}
@@ -132,7 +133,7 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
                 }
                 className="rounded border border-[var(--border-strong)] bg-[var(--bg)] py-1.5 font-mono-tabular font-semibold text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
-                {label}
+                {t(String(label))}
               </button>
             ))}
           </div>
@@ -142,40 +143,40 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
         <div className="space-y-2 rounded border border-[var(--border)] bg-[var(--surface)] p-3">
           <div className="flex items-center gap-1.5 font-semibold text-[var(--fg)]">
             <Swords className="h-3.5 w-3.5 text-[var(--accent)]" />
-            Kampf-Rechner
+            {t('Kampf-Rechner')}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <select
-              aria-label="Angreifer"
+              aria-label={t('Angreifer')}
               value={attackerId}
               onChange={(e) => setAttackerId(e.target.value)}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
             >
               {state.characters.map((c) => (
                 <option key={c.id} value={c.id}>
-                  Angr.: {c.name}
+                  {t('Angr.: {name}', { name: c.name })}
                 </option>
               ))}
             </select>
             <select
-              aria-label="Verteidiger"
+              aria-label={t('Verteidiger')}
               value={defenderId}
               onChange={(e) => setDefenderId(e.target.value)}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
             >
               {state.characters.map((c) => (
                 <option key={c.id} value={c.id}>
-                  Ziel: {c.name} ({c.needs.hp} {state.rules.lifeUnitName.slice(0, 2)})
+                  {t('Ziel: {name} ({hp} {unit})', { name: c.name, hp: c.needs.hp, unit: state.rules.lifeUnitName.slice(0, 2) })}
                 </option>
               ))}
             </select>
             <select
-              aria-label="Waffe für Kampf"
+              aria-label={t('Waffe für Kampf')}
               value={weaponId}
               onChange={(e) => setWeaponId(e.target.value)}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
             >
-              <option value="">Waffenlos (1–4)</option>
+              <option value="">{t('Waffenlos (1–4)')}</option>
               {state.rules.weapons.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name} ({w.minDamage}–{w.maxDamage})
@@ -183,12 +184,12 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
               ))}
             </select>
             <select
-              aria-label="Rüstung des Ziels"
+              aria-label={t('Rüstung des Ziels')}
               value={armorId}
               onChange={(e) => setArmorId(e.target.value)}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
             >
-              <option value="">Keine Rüstung</option>
+              <option value="">{t('Keine Rüstung')}</option>
               {state.rules.armors.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name} ({a.minProtection}–{a.maxProtection})
@@ -199,7 +200,7 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
           <div className="flex items-center gap-2">
             <input
               type="number"
-              aria-label="Zusatzmodifikator Schaden"
+              aria-label={t('Zusatzmodifikator Schaden')}
               value={bonusMod}
               onChange={(e) => setBonusMod(Number(e.target.value) || 0)}
               placeholder="Mod"
@@ -219,7 +220,7 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
               }
               className="flex-1 rounded bg-[var(--accent)] px-3 py-1 font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]"
             >
-              Angriff berechnen
+              {t('Angriff berechnen')}
             </button>
           </div>
         </div>
@@ -228,40 +229,40 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
         <div className="space-y-2 rounded border border-[var(--border)] bg-[var(--surface)] p-3">
           <div className="flex items-center gap-1.5 font-semibold text-[var(--fg)]">
             <Compass className="h-3.5 w-3.5 text-[var(--accent)]" />
-            Reisezeit-Rechner
+            {t('Reisezeit-Rechner')}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <select
-              aria-label="Startort"
+              aria-label={t('Startort')}
               value={fromLocId}
               onChange={(e) => setFromLocId(e.target.value)}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
             >
               {state.locations.map((l) => (
                 <option key={l.id} value={l.id}>
-                  Von: {l.name}
+                  {t('Von: {name}', { name: l.name })}
                 </option>
               ))}
             </select>
             <select
-              aria-label="Zielort"
+              aria-label={t('Zielort')}
               value={toLocId}
               onChange={(e) => setToLocId(e.target.value)}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
             >
               {state.locations.map((l) => (
                 <option key={l.id} value={l.id}>
-                  Nach: {l.name}
+                  {t('Nach: {name}', { name: l.name })}
                 </option>
               ))}
             </select>
             <select
-              aria-label="Fahrzeug"
+              aria-label={t('Fahrzeug')}
               value={vehicleId}
               onChange={(e) => setVehicleId(e.target.value)}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
             >
-              <option value="">Zu Fuß (4,5 km/h)</option>
+              <option value="">{t('Zu Fuß (4,5 km/h)')}</option>
               {state.rules.vehicles.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name} ({v.avgSpeedKmh} km/h)
@@ -269,12 +270,12 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
               ))}
             </select>
             <select
-              aria-label="Straße oder Weg"
+              aria-label={t('Straße oder Weg')}
               value={roadId}
               onChange={(e) => setRoadId(e.target.value)}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
             >
-              <option value="">Querfeldein (1,0×)</option>
+              <option value="">{t('Querfeldein (1,0×)')}</option>
               {state.rules.roads.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name} ({r.rollingResistance}×)
@@ -286,21 +287,21 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
             <input
               type="number"
               step="0.5"
-              aria-label="Eigene Distanz in km (optional)"
+              aria-label={t('Eigene Distanz in km (optional)')}
               value={customKm}
               onChange={(e) => setCustomKm(e.target.value)}
-              placeholder={`Auto: ${autoDistanceKm} km`}
+              placeholder={t('Auto: {km} km', { km: autoDistanceKm })}
               className="w-28 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 font-mono-tabular text-xs text-[var(--fg)]"
             />
             <select
-              aria-label="Reisetempo"
+              aria-label={t('Reisetempo')}
               value={speedMode}
               onChange={(e) => setSpeedMode(e.target.value as 'min' | 'avg' | 'max')}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
             >
-              <option value="min">Langsam</option>
-              <option value="avg">Normal</option>
-              <option value="max">Eilmarsch</option>
+              <option value="min">{t('Langsam')}</option>
+              <option value="avg">{t('Normal')}</option>
+              <option value="max">{t('Eilmarsch')}</option>
             </select>
             <button
               type="button"
@@ -313,21 +314,21 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
               }
               className="flex-1 rounded border border-[var(--accent)] bg-[var(--accent-soft)] px-2 py-1 font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-fg)] whitespace-nowrap"
             >
-              Reise starten
+              {t('Reise starten')}
             </button>
           </div>
           <div className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-[11px] text-[var(--fg-muted)]">
             <span className="font-mono-tabular font-semibold text-[var(--fg)]">
-              {travelPlan.distanceKm} km · {travelPlan.durationLabel} ({travelPlan.effectiveSpeedKmh} km/h)
+              {travelPlan.distanceKm} km · {formatDuration(travelPlan.durationMinutes)} ({travelPlan.effectiveSpeedKmh} km/h)
             </span>
-            <div className="truncate">{travelPlan.consumptionNote}</div>
+            <div className="truncate">{t(travelPlan.consumptionNote)}</div>
           </div>
         </div>
       </div>
 
       {lastSimMessage && (
         <div className="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--fg)]">
-          <span className="font-semibold text-[var(--accent)]">Letztes Ergebnis: </span>
+          <span className="font-semibold text-[var(--accent)]">{t('Letztes Ergebnis:')} </span>
           {lastSimMessage.text}
         </div>
       )}

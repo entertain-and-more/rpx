@@ -4,6 +4,8 @@ import { useSessionSync } from '../hooks/useSessionSync';
 import { sortMissions } from '../shared/engine';
 import type { StateAction } from '../shared/types';
 import { fetchJson } from '../utils/api';
+import { t, msg } from '../i18n';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 
 interface MobileCompanionPageProps {
   onNavigate: (path: string) => void;
@@ -35,7 +37,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
   if (!state) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] p-6 text-sm text-[var(--fg-muted)]">
-        {error ? `Fehler: ${error}` : 'Verbinde mit Spieltisch...'}
+        {error ? t('Fehler: {error}', { error: t(error) }) : t('Verbinde mit Spieltisch...')}
       </div>
     );
   }
@@ -72,7 +74,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
         }
       );
       if (!res.ok || !res.data?.token) {
-        throw new Error(res.error || 'Falscher Spieler-PIN.');
+        throw new Error(res.error || t('Falscher Spieler-PIN.'));
       }
       setAuthTokens((prev) => ({ ...prev, [char.id]: res.data!.token! }));
       // The preselected character may not exist in this campaign
@@ -80,7 +82,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
       setPinInput('');
       setActionError(null);
     } catch (err) {
-      setPinError(err instanceof Error ? err.message : 'Anmeldung fehlgeschlagen.');
+      setPinError(err instanceof Error ? err.message : t('Anmeldung fehlgeschlagen.'));
     } finally {
       setPinBusy(false);
     }
@@ -107,7 +109,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
           return next;
         });
       }
-      setActionError(res.error || 'Spieler-Aktion fehlgeschlagen.');
+      setActionError(res.error || t('Spieler-Aktion fehlgeschlagen.'));
       return false;
     }
     return true;
@@ -143,7 +145,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <select
-            aria-label="Eigenen Charakter wählen"
+            aria-label={t('Eigenen Charakter wählen')}
             value={char?.id ?? ''}
             onChange={(e) => {
               setSelectedCharId(e.target.value);
@@ -163,7 +165,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
           {char?.hasPin && authTokens[char.id] && (
             <button
               type="button"
-              aria-label="Charakter sperren"
+              aria-label={t('Charakter sperren')}
               onClick={() => {
                 setAuthTokens((prev) => {
                   const next = { ...prev };
@@ -174,7 +176,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
               className="flex h-9 items-center gap-1 rounded-md border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 text-xs font-medium text-[var(--accent)]"
             >
               <Lock className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sperren</span>
+              <span className="hidden sm:inline">{t('Sperren')}</span>
             </button>
           )}
           <button
@@ -182,8 +184,9 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
             onClick={() => onNavigate('/')}
             className="hidden sm:inline-flex h-9 items-center rounded-md border border-[var(--border)] px-2.5 text-xs text-[var(--fg-muted)]"
           >
-            Regiepult
+            {t('Regiepult')}
           </button>
+          <LanguageSwitch />
         </div>
       </header>
 
@@ -191,7 +194,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
       <main className="mx-auto max-w-4xl space-y-4 p-4">
         {actionError && (
           <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
-            {actionError}
+            {t(actionError)}
           </div>
         )}
 
@@ -206,31 +209,31 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                 <KeyRound className="h-6 w-6" />
               </div>
               <div>
-                <div className="text-xs font-medium text-[var(--accent)]">Spieler-Schutz aktiv</div>
+                <div className="text-xs font-medium text-[var(--accent)]">{t('Spieler-Schutz aktiv')}</div>
                 <h1 className="font-display text-lg font-bold text-[var(--fg)]">{char.name}</h1>
               </div>
             </div>
             <p className="text-xs leading-relaxed text-[var(--fg-muted)]">
-              Dieser Charakter ist vom Spielleiter mit einem persönlichen PIN geschützt. Gib deinen PIN ein, um Inventar, Abstimmungen und geheime Nachrichten zu entsperren.
+              {t('Dieser Charakter ist vom Spielleiter mit einem persönlichen PIN geschützt. Gib deinen PIN ein, um Inventar, Abstimmungen und geheime Nachrichten zu entsperren.')}
             </p>
             <form onSubmit={handleUnlockPin} className="space-y-3">
               <input
                 type="password"
                 inputMode="numeric"
                 autoComplete="off"
-                aria-label="Spieler-PIN eingeben"
+                aria-label={t('Spieler-PIN eingeben')}
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Spieler-PIN..."
+                placeholder={t('Spieler-PIN...')}
                 className="min-h-[46px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 text-base tracking-widest text-[var(--fg)]"
               />
-              {pinError && <div className="text-xs text-red-400">{pinError}</div>}
+              {pinError && <div className="text-xs text-red-400">{t(pinError)}</div>}
               <button
                 type="submit"
                 disabled={pinBusy || !pinInput.trim()}
                 className="min-h-[46px] w-full rounded-xl bg-[var(--accent)] font-semibold text-sm text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
               >
-                {pinBusy ? 'Prüfe PIN...' : 'Charakter entsperren'}
+                {pinBusy ? t('Prüfe PIN...') : t('Charakter entsperren')}
               </button>
             </form>
           </section>
@@ -262,12 +265,12 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                       {char.hasPin && (
                         <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                           <ShieldCheck className="h-3 w-3" />
-                          Entsperrt
+                          {t('Entsperrt')}
                         </span>
                       )}
                     </div>
                     <div className="text-xs text-[var(--fg-muted)]">
-                      {char.dossier.profession} · {char.dossier.groupRole || 'Mitglied'}
+                      {char.dossier.profession} · {char.dossier.groupRole || t('Mitglied')}
                     </div>
                     <div className="mt-1 text-xs text-[var(--accent)]">
                       {char.dossier.statusNote || char.dossier.currentLocation}
@@ -299,12 +302,12 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                   </div>
 
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="text-xs text-[var(--fg-muted)]">Energie &amp; Stimmung</div>
+                    <div className="text-xs text-[var(--fg-muted)]">{t('Energie & Stimmung')}</div>
                     <div className="mt-1 font-mono-tabular text-2xl font-bold text-[var(--fg)]">
                       {char.needs.energy}%
                     </div>
                     <div className="mt-1.5 truncate text-xs text-[var(--fg-muted)]">
-                      Stimmung: <strong className="text-[var(--fg)]">{char.needs.mood}</strong>
+                      {t('Stimmung:')} <strong className="text-[var(--fg)]">{char.needs.mood}</strong>
                     </div>
                   </div>
                 </div>
@@ -312,7 +315,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                 {/* Attributes & Abilities */}
                 <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
                   <h2 className="font-display text-sm font-semibold text-[var(--fg)]">
-                    Attribute &amp; Fähigkeiten
+                    {t('Attribute & Fähigkeiten')}
                   </h2>
                   <div className="grid grid-cols-3 gap-2">
                     {Object.entries(char.customStats).map(([k, v]) => (
@@ -323,8 +326,8 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                     ))}
                   </div>
                   <div className="border-t border-[var(--border)] pt-3 text-xs leading-relaxed text-[var(--fg-muted)]">
-                    <span className="font-semibold text-[var(--fg)]">Fähigkeiten: </span>
-                    {char.dossier.abilities.join(' · ') || 'Keine hinterlegt'}
+                    <span className="font-semibold text-[var(--fg)]">{t('Fähigkeiten:')} </span>
+                    {char.dossier.abilities.join(' · ') || t('Keine hinterlegt')}
                   </div>
                 </section>
               </div>
@@ -334,11 +337,11 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
             {tab === 'inventory' && char && (
               <section className="space-y-3">
                 <h1 className="font-display text-lg font-semibold text-[var(--fg)]">
-                  Inventar · {char.name}
+                  {t('Inventar · {name}', { name: char.name })}
                 </h1>
                 {myItems.length === 0 ? (
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-sm text-[var(--fg-muted)]">
-                    Du trägst aktuell keine Unikat-Gegenstände.
+                    {t('Du trägst aktuell keine Unikat-Gegenstände.')}
                   </div>
                 ) : (
                   myItems.map((item) => (
@@ -355,14 +358,14 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                         </div>
                       </div>
                       <p className="text-xs leading-relaxed text-[var(--fg-muted)]">{item.description}</p>
-                      <div className="text-xs text-[var(--fg)]">Wirkung: {item.functionText}</div>
+                      <div className="text-xs text-[var(--fg)]">{t('Wirkung: {effect}', { effect: item.functionText })}</div>
                       <div className="flex items-center gap-2 pt-2">
                         <button
                           type="button"
                           onClick={() => dispatchPlayerAction({ type: 'stage.showItem', itemId: item.id })}
                           className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-xs font-medium text-[var(--fg)]"
                         >
-                          Allen auf Bühne zeigen
+                          {t('Allen auf Bühne zeigen')}
                         </button>
                       </div>
                     </div>
@@ -376,9 +379,9 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
               <div className="space-y-4">
                 <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
                   <div className="flex items-center justify-between text-xs text-[var(--accent)]">
-                    <span>Live-Abstimmung am Tisch</span>
+                    <span>{t('Live-Abstimmung am Tisch')}</span>
                     <span className="font-mono-tabular">
-                      {totalVotes} {totalVotes === 1 ? 'Stimme' : 'Stimmen'}
+                      {totalVotes} {totalVotes === 1 ? t('Stimme') : t('Stimmen')}
                     </span>
                   </div>
                   {activePoll ? (
@@ -428,7 +431,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                     </>
                   ) : (
                     <p className="text-sm text-[var(--fg-muted)]">
-                      Aktuell läuft keine Tisch-Abstimmung.
+                      {t('Aktuell läuft keine Tisch-Abstimmung.')}
                     </p>
                   )}
                 </section>
@@ -437,7 +440,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                 <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5">
                   <div className="flex items-center gap-1.5 font-display text-sm font-semibold text-[var(--fg)]">
                     <Dices className="h-4 w-4 text-[var(--accent)]" />
-                    Schnell würfeln (live auf Bühne)
+                    {t('Schnell würfeln (live auf Bühne)')}
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {['1W20', '1W100', '2W6'].map((expr) => (
@@ -458,19 +461,19 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                 {/* Secret Whisper to GM */}
                 <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5">
                   <h2 className="font-display text-sm font-semibold text-[var(--fg)]">
-                    Geheime Nachricht an Spielleiter
+                    {t('Geheime Nachricht an Spielleiter')}
                   </h2>
                   <form onSubmit={handleWhisper} className="flex gap-2">
                     <input
                       type="text"
                       value={whisperText}
                       onChange={(e) => setWhisperText(e.target.value)}
-                      placeholder="Nur für den Spielleiter sichtbar..."
+                      placeholder={t('Nur für den Spielleiter sichtbar...')}
                       className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-sm text-[var(--fg)]"
                     />
                     <button
                       type="submit"
-                      aria-label="Geheim senden"
+                      aria-label={t('Geheim senden')}
                       className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-fg)]"
                     >
                       <Send className="h-4 w-4" />
@@ -478,7 +481,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                   </form>
                   {whisperSent && (
                     <p className="text-xs text-emerald-400">
-                      Geheime Nachricht an den Spielleiter übermittelt.
+                      {t('Geheime Nachricht an den Spielleiter übermittelt.')}
                     </p>
                   )}
                 </section>
@@ -489,7 +492,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
             {tab === 'missions' && (
               <section className="space-y-3">
                 <h1 className="font-display text-lg font-semibold text-[var(--fg)]">
-                  Aktive Missionen
+                  {t('Aktive Missionen')}
                 </h1>
                 {visibleMissions.map((m) => (
                   <div
@@ -504,11 +507,11 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                             : 'text-[var(--fg-muted)]'
                         }
                       >
-                        {m.status === 'active' ? 'Aktiv' : 'Erfüllt'}
+                        {m.status === 'active' ? t('Aktiv') : t('Erfüllt')}
                       </span>
                       <span className="text-[var(--fg-subtle)]">·</span>
                       <span className="text-[var(--fg-muted)]">
-                        {m.scope === 'group' ? 'Gruppe' : 'Persönlich'}
+                        {m.scope === 'group' ? t('Gruppe') : t('Persönlich')}
                       </span>
                     </div>
                     <div className="font-display text-base font-semibold text-[var(--fg)]">
@@ -525,16 +528,16 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
 
       {/* Fixed Bottom Tab Bar (Thumb Zone, 64px height) */}
       <nav
-        aria-label="Spieler-Navigation"
+        aria-label={t('Spieler-Navigation')}
         className="fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md"
       >
         <div className="mx-auto grid h-16 max-w-4xl grid-cols-4 items-center">
           {(
             [
-              { id: 'status', label: 'Status', icon: User },
-              { id: 'inventory', label: 'Inventar', icon: Backpack },
-              { id: 'vote', label: 'Abstimmen', icon: Vote },
-              { id: 'missions', label: 'Missionen', icon: Compass },
+              { id: 'status', label: msg('Status'), icon: User },
+              { id: 'inventory', label: msg('Inventar'), icon: Backpack },
+              { id: 'vote', label: msg('Abstimmen'), icon: Vote },
+              { id: 'missions', label: msg('Missionen'), icon: Compass },
             ] as const
           ).map(({ id, label, icon: Icon }) => {
             const active = tab === id;
@@ -548,7 +551,7 @@ export function MobileCompanionPage({ onNavigate }: MobileCompanionPageProps) {
                 }`}
               >
                 <Icon className="h-5 w-5" />
-                <span className="text-[11px] font-medium whitespace-nowrap">{label}</span>
+                <span className="text-[11px] font-medium whitespace-nowrap">{t(label)}</span>
               </button>
             );
           })}

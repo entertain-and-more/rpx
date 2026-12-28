@@ -15,6 +15,7 @@ import type { InterjectionMode, SessionState, StateAction } from '../../shared/t
 import { countUnanalyzedTranscript } from '../../shared/engine';
 import { useContinuousListener } from '../../hooks/useContinuousListener';
 import { fetchJson } from '../../utils/api';
+import { t, msg, locale } from '../../i18n';
 
 interface LiveListeningPanelProps {
   state: SessionState;
@@ -23,17 +24,17 @@ interface LiveListeningPanelProps {
 }
 
 const INTERJECTION_LABELS: Record<InterjectionMode, string> = {
-  off: 'Nur Transkript (Still)',
-  addressed: 'Nur auf Ansprache',
-  'role-fit': 'Nur wenn Rolle passt',
-  proactive: 'Proaktiv mit Impulsen',
+  off: msg('Nur Transkript (Still)'),
+  addressed: msg('Nur auf Ansprache'),
+  'role-fit': msg('Nur wenn Rolle passt'),
+  proactive: msg('Proaktiv mit Impulsen'),
 };
 
 const DECISION_BADGE: Record<string, { label: string; cls: string }> = {
-  silent: { label: 'Still zugehört', cls: 'border-[var(--border)] text-[var(--fg-muted)]' },
-  gm: { label: 'Spielleiter-KI', cls: 'border-red-400/50 bg-red-500/10 text-red-300' },
-  npc: { label: 'Rollen-NSC', cls: 'border-amber-400/50 bg-amber-500/10 text-amber-300' },
-  world: { label: 'Weltdesigner', cls: 'border-emerald-400/50 bg-emerald-500/10 text-emerald-300' },
+  silent: { label: msg('Still zugehört'), cls: 'border-[var(--border)] text-[var(--fg-muted)]' },
+  gm: { label: msg('Spielleiter-KI'), cls: 'border-red-400/50 bg-red-500/10 text-red-300' },
+  npc: { label: msg('Rollen-NSC'), cls: 'border-amber-400/50 bg-amber-500/10 text-amber-300' },
+  world: { label: msg('Weltdesigner'), cls: 'border-emerald-400/50 bg-emerald-500/10 text-emerald-300' },
 };
 
 export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveListeningPanelProps) {
@@ -72,10 +73,10 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
       const res = await fetchJson<{ summary?: string; error?: string }>('/api/v1/ai/biograph', {
         method: 'POST',
       });
-      if (!res.ok) throw new Error(res.error || 'Chronist-Auswertung fehlgeschlagen');
-      setChronistNote(res.data?.summary || 'Chronist wurde aktualisiert.');
+      if (!res.ok) throw new Error(res.error || t('Chronist-Auswertung fehlgeschlagen'));
+      setChronistNote(res.data?.summary || t('Chronist wurde aktualisiert.'));
     } catch (err) {
-      setChronistNote(err instanceof Error ? err.message : 'Chronist-Fehler');
+      setChronistNote(err instanceof Error ? err.message : t('Chronist-Fehler'));
     } finally {
       setChronistBusy(false);
     }
@@ -99,12 +100,12 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
             }`}
           >
             {listener.listening ? <Ear className="h-3.5 w-3.5" /> : <EarOff className="h-3.5 w-3.5" />}
-            {listener.listening ? 'Dauerzuhören aktiv' : 'Dauerzuhören'}
+            {listener.listening ? t('Dauerzuhören aktiv') : t('Dauerzuhören')}
           </button>
 
           {/* Compact live mic meter when listening */}
           {listener.listening && (
-            <div className="flex items-center gap-1.5" aria-label="Mikrofonpegel">
+            <div className="flex items-center gap-1.5" aria-label={t('Mikrofonpegel')}>
               <div className="h-2 w-16 overflow-hidden rounded-full bg-white/10">
                 <div
                   className={`h-full transition-all duration-75 ${
@@ -115,10 +116,10 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
               </div>
               <span className="text-[11px] text-[var(--fg-muted)] whitespace-nowrap">
                 {listener.aiSpeaking
-                  ? 'KI spricht (Mikro pausiert)'
+                  ? t('KI spricht (Mikro pausiert)')
                   : listener.processing
-                    ? 'Verarbeite...'
-                    : 'Hört mit'}
+                    ? t('Verarbeite...')
+                    : t('Hört mit')}
               </span>
             </div>
           )}
@@ -146,14 +147,14 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
             ) : (
               <VolumeX className="h-3.5 w-3.5" />
             )}
-            Dauersprech {state.agents.continuousSpeechEnabled ? 'an' : 'aus'}
+            {state.agents.continuousSpeechEnabled ? t('Dauersprech an') : t('Dauersprech aus')}
           </button>
 
           {/* Role-Gating Selector */}
           <label className="flex items-center gap-1.5 text-xs text-[var(--fg-muted)]">
-            <span className="hidden sm:inline">Einmischen:</span>
+            <span className="hidden sm:inline">{t('Einmischen:')}</span>
             <select
-              aria-label="KI Einmisch-Modus"
+              aria-label={t('KI Einmisch-Modus')}
               value={state.agents.interjectionMode}
               onChange={(e) =>
                 dispatch({
@@ -166,7 +167,7 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
               {(Object.entries(INTERJECTION_LABELS) as Array<[InterjectionMode, string]>).map(
                 ([val, label]) => (
                   <option key={val} value={val}>
-                    {label}
+                    {t(label)}
                   </option>
                 )
               )}
@@ -186,14 +187,14 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
               }
               className="accent-[var(--accent)]"
             />
-            Chronist-Auto
+            {t('Chronist-Auto')}
           </label>
         </div>
 
         <div className="flex items-center gap-2">
           {listener.lastStatus && !expanded && (
             <span className="hidden xl:inline max-w-[260px] truncate text-[11px] text-[var(--fg-muted)]">
-              {listener.lastStatus}
+              {t(listener.lastStatus)}
             </span>
           )}
           <button
@@ -204,8 +205,9 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
           >
             <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span>
-              Live-Transkript ({transcript.length}
-              {unanalyzedCount > 0 ? ` · ${unanalyzedCount} neu` : ''})
+              {unanalyzedCount > 0
+ ? t('Live-Transkript ({n} · {fresh} neu)', { n: transcript.length, fresh: unanalyzedCount })
+ : t('Live-Transkript ({n})', { n: transcript.length })}
             </span>
             {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </button>
@@ -218,8 +220,8 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="text-[var(--fg-muted)]">
               {aiOffline
-                ? 'Offline-Modus aktiv: Manuelle Tisch-Aussagen werden lokal im Transkript protokolliert (für automatische Audio-Transkription & Chronist-Auswertung bitte GEMINI_API_KEY setzen).'
-                : `Die KI liest das Tischgespräch mit, meldet sich aber nur bei passender Rolle (${INTERJECTION_LABELS[state.agents.interjectionMode]} · ${state.agents.gmMode === 'human' ? 'Mensch ist SL → nur NSCs' : 'SL-KI & NSCs'}).`}
+                ? t('Offline-Modus aktiv: Manuelle Tisch-Aussagen werden lokal im Transkript protokolliert (für automatische Audio-Transkription & Chronist-Auswertung bitte GEMINI_API_KEY setzen).')
+                : t('Die KI liest das Tischgespräch mit, meldet sich aber nur bei passender Rolle ({mode} · {who}).', { mode: t(INTERJECTION_LABELS[state.agents.interjectionMode]), who: state.agents.gmMode === 'human' ? t('Mensch ist SL → nur NSCs') : t('SL-KI & NSCs') })}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button
@@ -229,13 +231,13 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
                 className="flex items-center gap-1 rounded bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50 whitespace-nowrap"
               >
                 <Sparkles className="h-3 w-3" />
-                {chronistBusy ? 'Chronist wertet aus...' : `Chronist auswerten (${unanalyzedCount})`}
+                {chronistBusy ? t('Chronist wertet aus...') : t('Chronist auswerten ({n})', { n: unanalyzedCount })}
               </button>
               {transcript.length > 0 && (
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'transcript.clear' })}
-                  aria-label="Transkript leeren"
+                  aria-label={t('Transkript leeren')}
                   className="rounded border border-[var(--border)] p-1 text-[var(--fg-muted)] hover:text-red-400"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -247,7 +249,7 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
           {(listener.error || chronistNote || listener.lastStatus) && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs">
               <span className={listener.error ? 'text-red-300' : 'text-[var(--fg)]'}>
-                {listener.error || chronistNote || listener.lastStatus}
+                {t(listener.error || chronistNote || listener.lastStatus || '')}
               </span>
               {listener.error && (
                 <button type="button" onClick={listener.clearError} className="text-[var(--fg-muted)] underline">
@@ -264,12 +266,12 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
           >
             {transcript.length === 0 ? (
               <p className="text-xs text-[var(--fg-subtle)]">
-                Noch kein Tisch-Transkript aufgezeichnet. Starte „Dauerzuhören“ oder tippe unten eine Tisch-Aussage zum Testen der Rollen-KI und des Chronisten ein.
+                {t('Noch kein Tisch-Transkript aufgezeichnet. Starte „Dauerzuhören“ oder tippe unten eine Tisch-Aussage zum Testen der Rollen-KI und des Chronisten ein.')}
               </p>
             ) : (
               [...transcript].reverse().map((item) => {
                 const badge = item.aiDecision ? DECISION_BADGE[item.aiDecision] : null;
-                const time = new Date(item.timestamp).toLocaleTimeString('de-DE', {
+                const time = new Date(item.timestamp).toLocaleTimeString(locale(), {
                   hour: '2-digit',
                   minute: '2-digit',
                   second: '2-digit',
@@ -285,11 +287,11 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
                           {time}
                         </span>
                         <span className="text-[11px] text-[var(--fg-subtle)]">
-                          {item.source === 'mic' ? 'Mikrofon' : 'Tisch-Eingabe'}
+                          {item.source === 'mic' ? t('Mikrofon') : t('Tisch-Eingabe')}
                         </span>
                         {badge && (
                           <span className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${badge.cls}`}>
-                            {badge.label}
+                            {t(badge.label)}
                           </span>
                         )}
                       </div>
@@ -298,13 +300,13 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
                           item.analyzedByChronist ? 'text-emerald-400' : 'text-[var(--fg-subtle)]'
                         }`}
                       >
-                        {item.analyzedByChronist ? 'Chronist erfasst' : 'Offen für Chronist'}
+                        {item.analyzedByChronist ? t('Chronist erfasst') : t('Offen für Chronist')}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-[var(--fg)]">„{item.text}“</p>
                     {item.aiReason && (
                       <div className="mt-0.5 text-[11px] text-[var(--fg-muted)]">
-                        Entscheidung: {item.aiReason}
+                        {t('Entscheidung: {reason}', { reason: item.aiReason ?? '' })}
                       </div>
                     )}
                   </div>
@@ -317,10 +319,10 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
           <form onSubmit={handleSubmitManual} className="flex items-center gap-2">
             <input
               type="text"
-              aria-label="Gesprochene Tisch-Aussage ins Live-Transkript einspeisen"
+              aria-label={t('Gesprochene Tisch-Aussage ins Live-Transkript einspeisen')}
               value={manualText}
               onChange={(e) => setManualText(e.target.value)}
-              placeholder='Tisch-Aussage simulieren (z.B. „Hauptmann Marek, hast du den Schlüssel?“ oder „Was essen wir heute?“)...'
+              placeholder={t('Tisch-Aussage simulieren (z.B. „Hauptmann Marek, hast du den Schlüssel?“ oder „Was essen wir heute?“)...')}
               className="min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--fg)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--accent)] focus:outline-none"
             />
             <button
@@ -329,7 +331,7 @@ export function LiveListeningPanel({ state, dispatch, aiOffline = false }: LiveL
               className="flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)] disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <Send className="h-3.5 w-3.5" />
-              {listener.processing ? 'Prüft Rolle...' : 'Ins Transkript'}
+              {listener.processing ? t('Prüft Rolle...') : t('Ins Transkript')}
             </button>
           </form>
         </div>

@@ -25,6 +25,7 @@ import {
   type CampaignSummary,
   type GmStatusInfo,
 } from '../../utils/api';
+import { t, msg, locale } from '../../i18n';
 
 /**
  * Maps travel with every state update, so large photos are reduced. The map view crops
@@ -32,13 +33,13 @@ import {
  */
 async function prepareMapImage(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error('Dieses Bildformat kann der Browser nicht lesen.');
+    throw new Error(t('Dieses Bildformat kann der Browser nicht lesen.'));
   });
   const canvas = document.createElement('canvas');
   canvas.width = Math.min(1920, Math.max(640, bitmap.width, Math.round((bitmap.height * 16) / 9)));
   canvas.height = Math.round((canvas.width * 9) / 16);
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('Das Bild konnte nicht verarbeitet werden.');
+  if (!context) throw new Error(t('Das Bild konnte nicht verarbeitet werden.'));
   context.fillStyle = '#090c11';
   context.fillRect(0, 0, canvas.width, canvas.height);
   const scale = Math.min(canvas.width / bitmap.width, canvas.height / bitmap.height);
@@ -57,10 +58,10 @@ interface WorldMapTabProps {
 }
 
 const THEMES: Array<{ id: GenreTheme; label: string; desc: string }> = [
-  { id: 'studio', label: 'Studio Neutral', desc: 'Klares Regiepult, Graphit & Bernstein' },
-  { id: 'fantasy', label: 'Dark Fantasy', desc: 'Obsidian, Altgold & Serif-Bühne' },
-  { id: 'scifi', label: 'Sci-Fi / Raumschiff', desc: 'Nachtblau & Cyan-Telemetrie' },
-  { id: 'dystopia', label: 'Dystopie / Noir', desc: 'Beton-Anthrazit & Rost-Karmesin' },
+  { id: 'studio', label: msg('Studio Neutral'), desc: msg('Klares Regiepult, Graphit & Bernstein') },
+  { id: 'fantasy', label: 'Dark Fantasy', desc: msg('Obsidian, Altgold & Serif-Bühne') },
+  { id: 'scifi', label: msg('Sci-Fi / Raumschiff'), desc: msg('Nachtblau & Cyan-Telemetrie') },
+  { id: 'dystopia', label: msg('Dystopie / Noir'), desc: msg('Beton-Anthrazit & Rost-Karmesin') },
 ];
 
 export function WorldMapTab({
@@ -150,12 +151,12 @@ export function WorldMapTab({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, mode: newCampaignMode, activate: true }),
       });
-      if (!res.ok) throw new Error(res.error || 'Kampagne konnte nicht erstellt werden.');
+      if (!res.ok) throw new Error(res.error || t('Kampagne konnte nicht erstellt werden.'));
       setNewCampaignName('');
       await refreshCampaignsList();
-      setCampaignNotice(`Kampagne „${name}“ erstellt und aktiviert.`);
+      setCampaignNotice(t('Kampagne „{name}“ erstellt und aktiviert.', { name }));
     } catch (err) {
-      setCampaignNotice(err instanceof Error ? err.message : 'Fehler beim Anlegen.');
+      setCampaignNotice(err instanceof Error ? err.message : t('Fehler beim Anlegen.'));
     } finally {
       setCampaignBusy(false);
     }
@@ -169,11 +170,11 @@ export function WorldMapTab({
         `/api/v1/campaigns/${encodeURIComponent(id)}/activate`,
         { method: 'POST' }
       );
-      if (!res.ok) throw new Error(res.error || 'Wechsel fehlgeschlagen.');
+      if (!res.ok) throw new Error(res.error || t('Wechsel fehlgeschlagen.'));
       await refreshCampaignsList();
-      setCampaignNotice('Kampagne erfolgreich gewechselt.');
+      setCampaignNotice(t('Kampagne erfolgreich gewechselt.'));
     } catch (err) {
-      setCampaignNotice(err instanceof Error ? err.message : 'Wechsel fehlgeschlagen.');
+      setCampaignNotice(err instanceof Error ? err.message : t('Wechsel fehlgeschlagen.'));
     } finally {
       setCampaignBusy(false);
     }
@@ -187,11 +188,11 @@ export function WorldMapTab({
         `/api/v1/campaigns/${encodeURIComponent(id)}`,
         { method: 'DELETE' }
       );
-      if (!res.ok) throw new Error(res.error || 'Löschen fehlgeschlagen.');
+      if (!res.ok) throw new Error(res.error || t('Löschen fehlgeschlagen.'));
       await refreshCampaignsList();
-      setCampaignNotice(`Kampagne „${name}“ entfernt (ZIP-Sicherung im backups-Ordner abgelegt).`);
+      setCampaignNotice(t('Kampagne „{name}“ entfernt (ZIP-Sicherung im backups-Ordner abgelegt).', { name }));
     } catch (err) {
-      setCampaignNotice(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.');
+      setCampaignNotice(err instanceof Error ? err.message : t('Löschen fehlgeschlagen.'));
     } finally {
       setCampaignBusy(false);
     }
@@ -208,7 +209,7 @@ export function WorldMapTab({
         headers: buildGmAuthHeaders('/api/v1/campaigns/export'),
       });
       if (!res.ok) {
-        throw new Error(`ZIP-Export fehlgeschlagen (HTTP ${res.status}).`);
+        throw new Error(t('ZIP-Export fehlgeschlagen (HTTP {status}).', { status: res.status }));
       }
       const blob = await res.blob();
       const cd = res.headers.get('content-disposition') || '';
@@ -222,9 +223,9 @@ export function WorldMapTab({
       link.click();
       link.remove();
       URL.revokeObjectURL(objUrl);
-      setCampaignNotice(`Portables Kampagnen-Backup „${fileName}“ heruntergeladen.`);
+      setCampaignNotice(t('Portables Kampagnen-Backup „{file}“ heruntergeladen.', { file: fileName }));
     } catch (err) {
-      setCampaignNotice(err instanceof Error ? err.message : 'ZIP-Export fehlgeschlagen.');
+      setCampaignNotice(err instanceof Error ? err.message : t('ZIP-Export fehlgeschlagen.'));
     } finally {
       setCampaignBusy(false);
     }
@@ -249,12 +250,12 @@ export function WorldMapTab({
         body: JSON.stringify({ zipBase64, activate: true }),
       });
       if (!res.ok || !res.data?.campaign) {
-        throw new Error(res.error || 'ZIP-Import abgelehnt.');
+        throw new Error(res.error || t('ZIP-Import abgelehnt.'));
       }
       await refreshCampaignsList();
-      setCampaignNotice(`Kampagne „${res.data.campaign.name}“ verifiziert importiert & aktiviert.`);
+      setCampaignNotice(t('Kampagne „{name}“ verifiziert importiert & aktiviert.', { name: res.data.campaign.name }));
     } catch (err) {
-      setCampaignNotice(err instanceof Error ? err.message : 'ZIP-Import fehlgeschlagen.');
+      setCampaignNotice(err instanceof Error ? err.message : t('ZIP-Import fehlgeschlagen.'));
     } finally {
       setCampaignBusy(false);
     }
@@ -265,12 +266,12 @@ export function WorldMapTab({
     setCampaignNotice(null);
     try {
       const res = await fetchJson('/api/v1/session/reset', { method: 'POST' });
-      if (!res.ok) throw new Error(res.error || 'Zurücksetzen fehlgeschlagen.');
+      if (!res.ok) throw new Error(res.error || t('Zurücksetzen fehlgeschlagen.'));
       setConfirmReset(false);
       await refreshCampaignsList();
-      setCampaignNotice('Aktuelle Kampagne auf Ausgangszustand (Seed) zurückgesetzt.');
+      setCampaignNotice(t('Aktuelle Kampagne auf Ausgangszustand (Seed) zurückgesetzt.'));
     } catch (err) {
-      setCampaignNotice(err instanceof Error ? err.message : 'Fehler beim Zurücksetzen.');
+      setCampaignNotice(err instanceof Error ? err.message : t('Fehler beim Zurücksetzen.'));
     } finally {
       setCampaignBusy(false);
     }
@@ -291,12 +292,12 @@ export function WorldMapTab({
         image: await prepareMapImage(file),
       };
       if (!(await dispatch({ type: 'map.save', map }))) {
-        throw new Error('Die Karte konnte nicht gespeichert werden.');
+        throw new Error(t('Die Karte konnte nicht gespeichert werden.'));
       }
       setViewedMapId(map.id);
       setNewMapName('');
     } catch (err) {
-      setMapNotice(err instanceof Error ? err.message : 'Die Karte konnte nicht geladen werden.');
+      setMapNotice(err instanceof Error ? err.message : t('Die Karte konnte nicht geladen werden.'));
     }
   }
 
@@ -346,10 +347,10 @@ export function WorldMapTab({
         '/api/v1/worlds/snapshot',
         { method: 'POST' }
       );
-      if (!res.ok || !res.data?.snapshot) throw new Error(res.error || 'Fehler beim Archivieren');
-      setSnapshotNotice(`Welt-Archiv „${res.data.snapshot.worldName} · ${res.data.snapshot.storyTitle}“ gespeichert.`);
+      if (!res.ok || !res.data?.snapshot) throw new Error(res.error || t('Fehler beim Archivieren'));
+      setSnapshotNotice(t('Welt-Archiv „{world} · {story}“ gespeichert.', { world: res.data.snapshot.worldName, story: res.data.snapshot.storyTitle }));
     } catch (err) {
-      setSnapshotNotice(err instanceof Error ? err.message : 'Speicherfehler');
+      setSnapshotNotice(err instanceof Error ? err.message : t('Speicherfehler'));
     } finally {
       setSnapshotBusy(false);
     }
@@ -359,10 +360,10 @@ export function WorldMapTab({
     setSnapshotBusy(true);
     try {
       const res = await fetchJson(`/api/v1/worlds/snapshot/${snapshotId}/load`, { method: 'POST' });
-      if (!res.ok) throw new Error(res.error || 'Ladefehler');
-      setSnapshotNotice('Welt-Archiv erfolgreich wiederhergestellt.');
+      if (!res.ok) throw new Error(res.error || t('Ladefehler'));
+      setSnapshotNotice(t('Welt-Archiv erfolgreich wiederhergestellt.'));
     } catch (err) {
-      setSnapshotNotice(err instanceof Error ? err.message : 'Ladefehler');
+      setSnapshotNotice(err instanceof Error ? err.message : t('Ladefehler'));
     } finally {
       setSnapshotBusy(false);
     }
@@ -376,10 +377,10 @@ export function WorldMapTab({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                Interaktive Weltkarte · {state.world.name}
+                {t('Interaktive Weltkarte · {name}', { name: state.world.name })}
               </h2>
               <p className="text-xs text-[var(--fg-muted)]">
-                Orts-Pin: Klick Außen / Doppelklick Betreten · Figuren-Tokens direkt per Drag-and-Drop ziehen
+                {t('Orts-Pin: Klick Außen / Doppelklick Betreten · Figuren-Tokens direkt per Drag-and-Drop ziehen')}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -406,7 +407,7 @@ export function WorldMapTab({
                 onClick={() => dispatch({ type: 'stage.showMap', mapId: viewedMap?.id })}
                 className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)] whitespace-nowrap shrink-0"
               >
-                Karte auf Bühne
+                {t('Karte auf Bühne')}
               </button>
               <button
                 type="button"
@@ -418,13 +419,13 @@ export function WorldMapTab({
                 }`}
               >
                 <Plus className="h-3.5 w-3.5" />
-                {placingPin ? 'Auf Karte klicken...' : 'Neuer Ort'}
+                {placingPin ? t('Auf Karte klicken...') : t('Neuer Ort')}
               </button>
             </div>
           </div>
 
           <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
-            {[{ id: undefined, name: 'Weltkarte' }, ...subMaps].map((m) => (
+            {[{ id: undefined, name: msg('Weltkarte') }, ...subMaps].map((m) => (
               <button
                 key={m.id ?? 'world'}
                 type="button"
@@ -439,23 +440,23 @@ export function WorldMapTab({
                     : 'border-[var(--border)] bg-[var(--bg)] text-[var(--fg-muted)] hover:text-[var(--fg)]'
                 }`}
               >
-                {m.name}
+                {m.id ? m.name : t(m.name)}
               </button>
             ))}
             <input
               type="text"
-              aria-label="Name der neuen Unterkarte"
+              aria-label={t('Name der neuen Unterkarte')}
               value={newMapName}
               onChange={(e) => setNewMapName(e.target.value)}
-              placeholder="Neue Unterkarte..."
+              placeholder={t('Neue Unterkarte...')}
               className="w-36 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-[var(--fg)]"
             />
             <label className="cursor-pointer rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 py-1.5 font-medium text-[var(--fg)] focus-within:border-[var(--accent)] hover:border-[var(--accent)]">
-              Kartenbild wählen
+              {t('Kartenbild wählen')}
               <input
                 type="file"
                 accept="image/*"
-                aria-label="Bild der neuen Unterkarte"
+                aria-label={t('Bild der neuen Unterkarte')}
                 className="sr-only"
                 onChange={(e) => void handleAddMap(e)}
               />
@@ -475,13 +476,13 @@ export function WorldMapTab({
                 className="rounded border border-red-500/40 px-2.5 py-1.5 font-medium text-red-400"
               >
                 {confirmMapDelete
-                  ? 'Wirklich löschen? Orte wandern auf die Weltkarte'
-                  : 'Unterkarte löschen'}
+                  ? t('Wirklich löschen? Orte wandern auf die Weltkarte')
+                  : t('Unterkarte löschen')}
               </button>
             )}
             {mapNotice && (
               <span role="status" className="text-red-400">
-                {mapNotice}
+                {t(mapNotice)}
               </span>
             )}
           </div>
@@ -490,18 +491,18 @@ export function WorldMapTab({
             <div className="mb-3 grid grid-cols-1 gap-2 rounded border border-[var(--accent)] bg-[var(--accent-soft)] p-2.5 sm:grid-cols-2">
               <input
                 type="text"
-                aria-label="Name des neuen Ortes"
+                aria-label={t('Name des neuen Ortes')}
                 value={newLocName}
                 onChange={(e) => setNewLocName(e.target.value)}
-                placeholder="Ortsname (z.B. Schmuggler-Bucht)"
+                placeholder={t('Ortsname (z.B. Schmuggler-Bucht)')}
                 className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <input
                 type="text"
-                aria-label="Kurzbeschreibung des neuen Ortes"
+                aria-label={t('Kurzbeschreibung des neuen Ortes')}
                 value={newLocSummary}
                 onChange={(e) => setNewLocSummary(e.target.value)}
-                placeholder="Kurzbeschreibung..."
+                placeholder={t('Kurzbeschreibung...')}
                 className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
             </div>
@@ -550,7 +551,7 @@ export function WorldMapTab({
           >
             <img
               src={viewedMap ? subMapImageSrc(viewedMap) : state.world.mapImage}
-              alt={viewedMap ? `Karte ${viewedMap.name}` : `Karte von ${state.world.name}`}
+              alt={viewedMap ? t('Karte {name}', { name: viewedMap.name }) : t('Karte von {name}', { name: state.world.name })}
               referrerPolicy="no-referrer"
               draggable={false}
               className="h-full w-full object-cover pointer-events-none"
@@ -606,8 +607,8 @@ export function WorldMapTab({
                       role="button"
                       tabIndex={0}
                       data-testid={`map-token-${char.id}`}
-                      aria-label={`Token ${char.name} verschieben (Position ${x}%, ${y}%)`}
-                      title={`${char.name} ziehen (${x}%, ${y}%)`}
+                      aria-label={t('Token {name} verschieben (Position {x}%, {y}%)', { name: char.name, x, y })}
+                      title={t('{name} ziehen ({x}%, {y}%)', { name: char.name, x, y })}
                       style={{ left: `${x}%`, top: `${y}%` }}
                       onClick={(ev) => ev.stopPropagation()}
                       onPointerDown={(ev) => {
@@ -668,7 +669,7 @@ export function WorldMapTab({
 
           {/* Token Position Strip (quick place for characters without map coords) */}
           <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--fg-muted)]">
-            <span>Figuren auf Karte:</span>
+            <span>{t('Figuren auf Karte:')}</span>
             {activeCharacters.map((c) => {
               const hasPos =
                 isOnViewedMap(c) &&
@@ -689,11 +690,11 @@ export function WorldMapTab({
                     })
                   }
                   className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[11px] text-[var(--fg)] hover:border-[var(--accent)]"
-                  title="Token zum ausgewählten Ort setzen"
+                  title={t('Token zum ausgewählten Ort setzen')}
                 >
                   {c.name.split(' ')[0]}:{' '}
                   <span className="font-mono-tabular text-[var(--accent)]">
-                    {hasPos ? `${c.mapX}%/${c.mapY}%` : 'Platzieren'}
+                    {hasPos ? `${c.mapX}%/${c.mapY}%` : t('Platzieren')}
                   </span>
                 </button>
               );
@@ -708,7 +709,7 @@ export function WorldMapTab({
               <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
                 <div>
                   <div className="text-xs text-[var(--fg-muted)]">
-                    Ausgewählter Ort · {selectedLoc.visited ? 'Bereits besucht' : 'Unentdeckt'}
+                    {t('Ausgewählter Ort · {status}', { status: selectedLoc.visited ? t('Bereits besucht') : t('Unentdeckt') })}
                   </div>
                   <h3 className="font-display text-lg font-semibold text-[var(--fg)]">
                     {selectedLoc.name}
@@ -723,7 +724,7 @@ export function WorldMapTab({
                     className="flex items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)] whitespace-nowrap"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    Außen
+                    {t('Außen')}
                   </button>
                   <button
                     type="button"
@@ -733,7 +734,7 @@ export function WorldMapTab({
                     className="flex items-center gap-1 rounded bg-[var(--accent)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] whitespace-nowrap"
                   >
                     <DoorOpen className="h-3.5 w-3.5" />
-                    Betreten
+                    {t('Betreten')}
                   </button>
                 </div>
               </div>
@@ -744,7 +745,7 @@ export function WorldMapTab({
               {selectedLoc.handouts.length > 0 && (
                 <div>
                   <div className="mb-1.5 text-xs font-semibold text-[var(--fg)]">
-                    Orts-Handouts & Dateien
+                    {t('Orts-Handouts & Dateien')}
                   </div>
                   <div className="space-y-1.5">
                     {selectedLoc.handouts.map((h) => (
@@ -762,7 +763,7 @@ export function WorldMapTab({
                             onClick={() => dispatch({ type: 'stage.showWidget', widgetId: h.widgetId! })}
                             className="text-[var(--accent)] hover:underline whitespace-nowrap shrink-0"
                           >
-                            Auf Bühne zeigen
+                            {t('Auf Bühne zeigen')}
                           </button>
                         )}
                       </div>
@@ -774,7 +775,7 @@ export function WorldMapTab({
               {/* Actions at this location */}
               <div>
                 <div className="mb-1.5 text-xs font-semibold text-[var(--fg)]">
-                  Mögliche Aktionen
+                  {t('Mögliche Aktionen')}
                 </div>
                 <ul className="space-y-1 text-xs text-[var(--fg-muted)]">
                   {selectedLoc.actions.map((act, idx) => (
@@ -792,7 +793,7 @@ export function WorldMapTab({
                         }
                         className="text-[11px] text-[var(--accent)] hover:underline whitespace-nowrap"
                       >
-                        In Chat
+                        {t('In Chat')}
                       </button>
                     </li>
                   ))}
@@ -802,16 +803,16 @@ export function WorldMapTab({
               {/* 5 Location Trigger Slots */}
               <div className="border-t border-[var(--border)] pt-3">
                 <div className="mb-2 text-xs font-semibold text-[var(--fg)]">
-                  Triggereffekte (Sound · Licht · Chat)
+                  {t('Triggereffekte (Sound · Licht · Chat)')}
                 </div>
                 <div className="space-y-1.5 text-xs">
                   {(
                     [
-                      ['firstEnter', 'Erstes Betreten'],
-                      ['everyEnter', 'Jedes Betreten'],
-                      ['firstLeave', 'Erstes Verlassen'],
-                      ['everyLeave', 'Jedes Verlassen'],
-                      ['random', 'Zufällig'],
+                      ['firstEnter', msg('Erstes Betreten')],
+                      ['everyEnter', msg('Jedes Betreten')],
+                      ['firstLeave', msg('Erstes Verlassen')],
+                      ['everyLeave', msg('Jedes Verlassen')],
+                      ['random', msg('Zufällig')],
                     ] as const
                   ).map(([key, label]) => {
                     const trig = selectedLoc.triggers[key];
@@ -820,12 +821,12 @@ export function WorldMapTab({
                         key={key}
                         className="flex items-start justify-between gap-2 border-b border-[var(--border)] pb-1.5 last:border-b-0"
                       >
-                        <span className="w-28 shrink-0 text-[var(--fg-muted)]">{label}</span>
+                        <span className="w-28 shrink-0 text-[var(--fg-muted)]">{t(label)}</span>
                         <input
                           type="text"
-                          aria-label={`Trigger-Text ${label}`}
+                          aria-label={t('Trigger-Text {label}', { label: t(label) })}
                           value={trig?.chatText ?? ''}
-                          placeholder="Chat-Ereignis eintragen..."
+                          placeholder={t('Chat-Ereignis eintragen...')}
                           onChange={(e) =>
                             dispatch({
                               type: 'location.update',
@@ -847,7 +848,7 @@ export function WorldMapTab({
               </div>
             </div>
           ) : (
-            <p className="text-sm text-[var(--fg-muted)]">Wähle einen Ort auf der Karte.</p>
+            <p className="text-sm text-[var(--fg-muted)]">{t('Wähle einen Ort auf der Karte.')}</p>
           )}
         </section>
       </div>
@@ -857,32 +858,32 @@ export function WorldMapTab({
         <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 xl:col-span-7 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
             <h3 className="font-display text-base font-semibold text-[var(--fg)]">
-              Welt-Parameter & Genre-Theme
+              {t('Welt-Parameter & Genre-Theme')}
             </h3>
             <span className="font-mono-tabular text-xs text-[var(--fg-muted)]">
-              Spielzeit: {state.world.inGameTime}
+              {t('Spielzeit: {time}', { time: state.world.inGameTime })}
             </span>
           </div>
 
           {/* Genre-Adaptive Theme Selector */}
           <div>
             <div className="mb-2 text-xs font-medium text-[var(--fg-muted)]">
-              Visuelles Theme für Regiepult & Spielerbühne
+              {t('Visuelles Theme für Regiepult & Spielerbühne')}
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {THEMES.map((t) => (
+              {THEMES.map((theme) => (
                 <button
-                  key={t.id}
+                  key={theme.id}
                   type="button"
-                  onClick={() => dispatch({ type: 'world.setTheme', theme: t.id })}
+                  onClick={() => dispatch({ type: 'world.setTheme', theme: theme.id })}
                   className={`rounded-md border p-2.5 text-left transition-colors ${
-                    state.world.genreTheme === t.id
+                    state.world.genreTheme === theme.id
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                       : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]'
                   }`}
                 >
-                  <div className="text-xs font-semibold text-[var(--fg)]">{t.label}</div>
-                  <div className="mt-0.5 text-[11px] text-[var(--fg-muted)]">{t.desc}</div>
+                  <div className="text-xs font-semibold text-[var(--fg)]">{t(theme.label)}</div>
+                  <div className="mt-0.5 text-[11px] text-[var(--fg-muted)]">{t(theme.desc)}</div>
                 </button>
               ))}
             </div>
@@ -890,7 +891,7 @@ export function WorldMapTab({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-[var(--fg-muted)]">Name der Welt</label>
+              <label className="mb-1 block text-xs text-[var(--fg-muted)]">{t('Name der Welt')}</label>
               <input
                 type="text"
                 value={state.world.name}
@@ -899,7 +900,7 @@ export function WorldMapTab({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-[var(--fg-muted)]">Zeit im Spiel</label>
+              <label className="mb-1 block text-xs text-[var(--fg-muted)]">{t('Zeit im Spiel')}</label>
               <input
                 type="text"
                 value={state.world.inGameTime}
@@ -910,7 +911,7 @@ export function WorldMapTab({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-[var(--fg-muted)]">Entstehungsgeschichte</label>
+            <label className="mb-1 block text-xs text-[var(--fg-muted)]">{t('Entstehungsgeschichte')}</label>
             <textarea
               rows={2}
               value={state.world.originStory}
@@ -920,7 +921,7 @@ export function WorldMapTab({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-[var(--fg-muted)]">Szenario / Handlungsskizze</label>
+            <label className="mb-1 block text-xs text-[var(--fg-muted)]">{t('Szenario / Handlungsskizze')}</label>
             <textarea
               rows={2}
               value={state.world.scenario}
@@ -932,7 +933,7 @@ export function WorldMapTab({
           {/* Custom extensible world parameters */}
           <div className="border-t border-[var(--border)] pt-3">
             <div className="mb-2 text-xs font-semibold text-[var(--fg)]">
-              Eigene Welt-Parameter & Genre-Tags
+              {t('Eigene Welt-Parameter & Genre-Tags')}
             </div>
             <div className="space-y-1.5">
               {state.world.customParameters.map((p) => (
@@ -942,7 +943,7 @@ export function WorldMapTab({
                   </span>
                   <button
                     type="button"
-                    aria-label={`Parameter ${p.label} entfernen`}
+                    aria-label={t('Parameter {label} entfernen', { label: p.label })}
                     onClick={() =>
                       dispatch({
                         type: 'world.update',
@@ -963,14 +964,14 @@ export function WorldMapTab({
                 type="text"
                 value={newParamLabel}
                 onChange={(e) => setNewParamLabel(e.target.value)}
-                placeholder="Neues Feld (z.B. Gesetz)"
+                placeholder={t('Neues Feld (z.B. Gesetz)')}
                 className="w-1/3 rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs text-[var(--fg)]"
               />
               <input
                 type="text"
                 value={newParamValue}
                 onChange={(e) => setNewParamValue(e.target.value)}
-                placeholder="Wert..."
+                placeholder={t('Wert...')}
                 className="flex-1 rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs text-[var(--fg)]"
               />
               <button
@@ -991,18 +992,18 @@ export function WorldMapTab({
                 }}
                 className="rounded border border-[var(--border-strong)] px-2.5 py-1 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)]"
               >
-                Hinzufügen
+                {t('Hinzufügen')}
               </button>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-[var(--fg-subtle)]">Genre-Impulse:</span>
+              <span className="text-[var(--fg-subtle)]">{t('Genre-Impulse:')}</span>
               {state.world.genreTags.map((tag) => (
                 <span key={tag} className="inline-flex items-center gap-1 text-[var(--fg-muted)]">
                   <span>{tag}</span>
                   <button
                     type="button"
-                    aria-label={`Tag ${tag} löschen`}
+                    aria-label={t('Tag {tag} löschen', { tag })}
                     onClick={() =>
                       dispatch({
                         type: 'world.update',
@@ -1043,7 +1044,7 @@ export function WorldMapTab({
             <div className="flex items-center gap-2">
               <Archive className="h-4 w-4 text-[var(--accent)]" />
               <h3 className="font-display text-base font-semibold text-[var(--fg)]">
-                Versionierte Welt-Archive
+                {t('Versionierte Welt-Archive')}
               </h3>
             </div>
             <button
@@ -1053,22 +1054,22 @@ export function WorldMapTab({
               className="flex items-center gap-1.5 rounded bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50 whitespace-nowrap"
             >
               <Save className="h-3.5 w-3.5" />
-              {snapshotBusy ? 'Archiviere...' : 'Welt-Archiv speichern'}
+              {snapshotBusy ? t('Archiviere...') : t('Welt-Archiv speichern')}
             </button>
           </div>
           <p className="text-xs leading-relaxed text-[var(--fg-muted)]">
-            Sichert alle Orte, Völker, Regeln und Unikat-Items sauber getrennt vom aktuellen Story-Verlauf — so kannst du jederzeit frühere Weltstände laden oder neue Kampagnen in derselben Welt starten.
+            {t('Sichert alle Orte, Völker, Regeln und Unikat-Items sauber getrennt vom aktuellen Story-Verlauf — so kannst du jederzeit frühere Weltstände laden oder neue Kampagnen in derselben Welt starten.')}
           </p>
           {snapshotNotice && (
             <div className="rounded border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--fg)]">
-              {snapshotNotice}
+              {t(snapshotNotice)}
             </div>
           )}
 
           <div className="space-y-2.5 pt-1">
             {state.snapshots.length === 0 ? (
               <div className="rounded border border-dashed border-[var(--border-strong)] p-4 text-center text-xs text-[var(--fg-muted)]">
-                Noch kein Welt-Snapshot archiviert. Klicke oben auf „Welt-Archiv speichern“.
+                {t('Noch kein Welt-Snapshot archiviert. Klicke oben auf „Welt-Archiv speichern“.')}
               </div>
             ) : (
               state.snapshots.map((snap) => (
@@ -1086,11 +1087,11 @@ export function WorldMapTab({
                       className="flex items-center gap-1 text-[var(--accent)] hover:underline whitespace-nowrap shrink-0"
                     >
                       <RotateCcw className="h-3 w-3" />
-                      Laden
+                      {t('Laden')}
                     </button>
                   </div>
                   <div className="mt-1 font-mono-tabular text-[11px] text-[var(--fg-subtle)]">
-                    {new Date(snap.savedAt).toLocaleString('de-DE')}
+                    {new Date(snap.savedAt).toLocaleString(locale())}
                   </div>
                   <p className="mt-1.5 line-clamp-3 text-[var(--fg-muted)]">{snap.summary}</p>
                 </div>
@@ -1106,10 +1107,10 @@ export function WorldMapTab({
           <div>
             <h3 className="flex items-center gap-2 font-display text-base font-semibold text-[var(--fg)]">
               <FolderKanban className="h-4 w-4 text-[var(--accent)]" />
-              Kampagnen-Verwaltung &amp; Portables ZIP-Backup
+              {t('Kampagnen-Verwaltung & Portables ZIP-Backup')}
             </h3>
             <p className="text-xs text-[var(--fg-muted)]">
-              Verwalte mehrere getrennte Kampagnen inkl. eigener Spieler-PINs, Workspace-Dateien und Welt-Archiven. Exports sind SHA-256-verifiziert.
+              {t('Verwalte mehrere getrennte Kampagnen inkl. eigener Spieler-PINs, Workspace-Dateien und Welt-Archiven. Exports sind SHA-256-verifiziert.')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1120,11 +1121,11 @@ export function WorldMapTab({
               className="flex items-center gap-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)] disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
-              ZIP exportieren
+              {t('ZIP exportieren')}
             </button>
             <label className="flex cursor-pointer items-center gap-1.5 rounded bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]">
               <Upload className="h-3.5 w-3.5" />
-              ZIP importieren
+              {t('ZIP importieren')}
               <input
                 type="file"
                 accept=".zip,application/zip"
@@ -1138,7 +1139,7 @@ export function WorldMapTab({
 
         {campaignNotice && (
           <div className="rounded border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--fg)]">
-            {campaignNotice}
+            {t(campaignNotice)}
           </div>
         )}
 
@@ -1162,13 +1163,12 @@ export function WorldMapTab({
                       {isCurrent && (
                         <span className="inline-flex items-center gap-1 rounded bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-fg)]">
                           <Check className="h-2.5 w-2.5" />
-                          Aktiv
+                          {t('Aktiv')}
                         </span>
                       )}
                     </div>
                     <div className="mt-0.5 font-mono-tabular text-[11px] text-[var(--fg-muted)]">
-                      {camp.worldName || 'Eigene Welt'} · aktualisiert{' '}
-                      {new Date(camp.updatedAt).toLocaleString('de-DE')}
+                      {t('{world} · aktualisiert {date}', { world: camp.worldName || t('Eigene Welt'), date: new Date(camp.updatedAt).toLocaleString(locale()) })}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -1179,7 +1179,7 @@ export function WorldMapTab({
                         onClick={() => handleSwitchCampaign(camp.id)}
                         className="rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)]"
                       >
-                        Laden
+                        {t('Laden')}
                       </button>
                     )}
                     <button
@@ -1194,7 +1194,7 @@ export function WorldMapTab({
                       <button
                         type="button"
                         disabled={campaignBusy}
-                        aria-label={`Kampagne ${camp.name} löschen`}
+                        aria-label={t('Kampagne {name} löschen', { name: camp.name })}
                         onClick={() => handleDeleteCampaign(camp.id, camp.name)}
                         className="rounded p-1 text-[var(--fg-subtle)] hover:text-red-400"
                       >
@@ -1215,44 +1215,44 @@ export function WorldMapTab({
             >
               <div className="flex items-center gap-1.5 font-semibold text-[var(--fg)]">
                 <FolderPlus className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Neue Kampagne anlegen
+                {t('Neue Kampagne anlegen')}
               </div>
               <input
                 type="text"
                 value={newCampaignName}
                 onChange={(e) => setNewCampaignName(e.target.value)}
-                placeholder="Name (z.B. Freitag-Gruppe · Kapitel 2)"
+                placeholder={t('Name (z.B. Freitag-Gruppe · Kapitel 2)')}
                 className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <div className="flex items-center gap-2">
                 <select
-                  aria-label="Kampagnen-Vorlage"
+                  aria-label={t('Kampagnen-Vorlage')}
                   value={newCampaignMode}
                   onChange={(e) => setNewCampaignMode(e.target.value as 'seed' | 'clone')}
                   className="flex-1 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1.5 text-xs text-[var(--fg)]"
                 >
-                  <option value="seed">Frische Seed-Welt (Nebelmark)</option>
-                  <option value="clone">Aktuelle Kampagne klonen</option>
+                  <option value="seed">{t('Frische Seed-Welt (Nebelmark)')}</option>
+                  <option value="clone">{t('Aktuelle Kampagne klonen')}</option>
                 </select>
                 <button
                   type="submit"
                   disabled={campaignBusy || !newCampaignName.trim()}
                   className="rounded bg-[var(--accent)] px-3 py-1.5 font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
                 >
-                  Anlegen
+                  {t('Anlegen')}
                 </button>
               </div>
             </form>
 
             <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
-              <span className="text-[var(--fg-muted)]">Aktive Kampagne zurücksetzen?</span>
+              <span className="text-[var(--fg-muted)]">{t('Aktive Kampagne zurücksetzen?')}</span>
               {!confirmReset ? (
                 <button
                   type="button"
                   onClick={() => setConfirmReset(true)}
                   className="rounded border border-[var(--border-strong)] px-2.5 py-1 text-xs text-[var(--fg-muted)] hover:border-red-400 hover:text-red-300"
                 >
-                  Auf Seed zurücksetzen
+                  {t('Auf Seed zurücksetzen')}
                 </button>
               ) : (
                 <div className="flex items-center gap-1.5">
@@ -1262,14 +1262,14 @@ export function WorldMapTab({
                     onClick={handleResetCampaign}
                     className="rounded bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-500"
                   >
-                    Wirklich zurücksetzen
+                    {t('Wirklich zurücksetzen')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmReset(false)}
                     className="rounded border border-[var(--border)] px-2 py-1 text-xs text-[var(--fg-muted)]"
                   >
-                    Abbrechen
+                    {t('Abbrechen')}
                   </button>
                 </div>
               )}
