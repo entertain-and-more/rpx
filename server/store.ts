@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { SessionState, WorldSnapshotMeta } from '../src/shared/types.ts';
 import { createSeedState } from '../src/shared/seed.ts';
-import { createId } from '../src/shared/engine.ts';
+import { createId, repairSubMaps } from '../src/shared/engine.ts';
 import {
   clearAllCharacterPins,
   getPinProtectedCharacterIds,
@@ -216,7 +216,7 @@ function isValidSessionState(parsed: unknown): parsed is SessionState {
 
 function hydrateSessionState(parsed: SessionState): SessionState {
   const defaults = createSeedState();
-  return attachPinFlags({
+  const hydrated: SessionState = {
     ...defaults,
     ...parsed,
     transcript: Array.isArray(parsed.transcript) ? parsed.transcript : [],
@@ -228,7 +228,8 @@ function hydrateSessionState(parsed: SessionState): SessionState {
         ...(parsed.agents?.systemPrompts ?? {}),
       },
     },
-  });
+  };
+  return attachPinFlags(repairSubMaps(hydrated));
 }
 
 export function attachPinFlags(state: SessionState): SessionState {
@@ -616,6 +617,7 @@ export function importCampaignZip(
   if (!isValidSessionState(parsedSession)) {
     throw new Error('session.json im ZIP-Backup hat eine ungültige Struktur.');
   }
+  const hydrated = hydrateSessionState(parsedSession); // fails before anything is written
 
   const newId = `camp_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
   const campaignDir = getCampaignDir(newId);
@@ -634,7 +636,6 @@ export function importCampaignZip(
     }
   }
 
-  const hydrated = hydrateSessionState(parsedSession);
   atomicWriteFileSync(paths.backupSessionFile, JSON.stringify(hydrated, null, 2));
   seedWorkspaceFilesInDir(paths.workspaceDir, hydrated);
 

@@ -13,6 +13,7 @@ import {
   countUnanalyzedTranscript,
   createId,
   filterStateForViewer,
+  repairSubMaps,
   sanitizeWidgetContent,
   type StateViewer,
 } from './src/shared/engine.ts';
@@ -1039,7 +1040,7 @@ export async function createChronikApp(options?: {
       ],
     };
     campaignEpoch++;
-    commitState(attachPinFlags(next));
+    commitState(attachPinFlags(repairSubMaps(next)));
     return res.json({ ok: true, state });
   });
 

@@ -17,7 +17,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { GenreTheme, MapLocation, SessionState, StateAction } from '../../shared/types';
-import { createId } from '../../shared/engine';
+import { createId, subMapImageSrc } from '../../shared/engine';
 import {
   arrayBufferToBase64,
   buildGmAuthHeaders,
@@ -25,6 +25,29 @@ import {
   type CampaignSummary,
   type GmStatusInfo,
 } from '../../utils/api';
+
+/**
+ * Maps travel with every state update, so large photos are reduced. The map view crops
+ * to 16:9, so other formats get a border instead of losing their edges.
+ */
+async function prepareMapImage(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error('Dieses Bildformat kann der Browser nicht lesen.');
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.min(1920, Math.max(640, bitmap.width, Math.round((bitmap.height * 16) / 9)));
+  canvas.height = Math.round((canvas.width * 9) / 16);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Das Bild konnte nicht verarbeitet werden.');
+  context.fillStyle = '#090c11';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const scale = Math.min(canvas.width / bitmap.width, canvas.height / bitmap.height);
+  const width = bitmap.width * scale;
+  const height = bitmap.height * scale;
+  context.drawImage(bitmap, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
 
 interface WorldMapTabProps {
   state: SessionState;
@@ -76,6 +99,17 @@ export function WorldMapTab({
     y: number;
   } | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Sub maps
+  const [viewedMapId, setViewedMapId] = useState<string | undefined>(state.stage.activeMapId);
+  const [newMapName, setNewMapName] = useState('');
+  const [mapNotice, setMapNotice] = useState<string | null>(null);
+  const [confirmMapDelete, setConfirmMapDelete] = useState(false);
+  const subMaps = state.world.subMaps ?? [];
+  const viewedMap = subMaps.find((m) => m.id === viewedMapId);
+  /** Anything assigned to an unknown map shows up on the world map instead of vanishing. */
+  const isOnViewedMap = (entry: { mapId?: string }) =>
+    subMaps.find((m) => m.id === entry.mapId)?.id === viewedMap?.id;
 
   useEffect(() => {
     if (gmStatus?.campaigns) {
@@ -245,6 +279,27 @@ export function WorldMapTab({
   const selectedLoc = state.locations.find((l) => l.id === selectedLocId) ?? state.locations[0];
   const activeCharacters = state.characters.filter((c) => c.active);
 
+  async function handleAddMap(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setMapNotice(null);
+    try {
+      const map = {
+        id: createId('map'),
+        name: newMapName.trim() || file.name.replace(/\.[^.]+$/, ''),
+        image: await prepareMapImage(file),
+      };
+      if (!(await dispatch({ type: 'map.save', map }))) {
+        throw new Error('Die Karte konnte nicht gespeichert werden.');
+      }
+      setViewedMapId(map.id);
+      setNewMapName('');
+    } catch (err) {
+      setMapNotice(err instanceof Error ? err.message : 'Die Karte konnte nicht geladen werden.');
+    }
+  }
+
   function computePercentFromClient(clientX: number, clientY: number): { x: number; y: number } | null {
     const el = mapContainerRef.current;
     if (!el) return null;
@@ -266,7 +321,8 @@ export function WorldMapTab({
       kind: 'landmark',
       x: Math.max(4, Math.min(96, x)),
       y: Math.max(4, Math.min(96, y)),
-      summary: newLocSummary.trim() || 'Neu entdeckter Ort auf der Weltkarte.',
+      mapId: viewedMap?.id,
+      summary: newLocSummary.trim() || `Neu entdeckter Ort auf der ${viewedMap ? `Karte „${viewedMap.name}“` : 'Weltkarte'}.`,
       exteriorImage: state.locations[0]?.exteriorImage,
       actions: ['Umgebung untersuchen'],
       handouts: [],
@@ -337,11 +393,17 @@ export function WorldMapTab({
                 }`}
               >
                 <Move className="h-3.5 w-3.5" />
-                Tokens ({activeCharacters.filter((c) => typeof c.mapX === 'number').length})
+                Tokens (
+                {
+                  activeCharacters.filter(
+                    (c) => typeof c.mapX === 'number' && isOnViewedMap(c)
+                  ).length
+                }
+                )
               </button>
               <button
                 type="button"
-                onClick={() => dispatch({ type: 'stage.setMode', mode: 'map' })}
+                onClick={() => dispatch({ type: 'stage.showMap', mapId: viewedMap?.id })}
                 className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)] whitespace-nowrap shrink-0"
               >
                 Karte auf Bühne
@@ -359,6 +421,69 @@ export function WorldMapTab({
                 {placingPin ? 'Auf Karte klicken...' : 'Neuer Ort'}
               </button>
             </div>
+          </div>
+
+          <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
+            {[{ id: undefined, name: 'Weltkarte' }, ...subMaps].map((m) => (
+              <button
+                key={m.id ?? 'world'}
+                type="button"
+                aria-pressed={m.id === viewedMap?.id}
+                onClick={() => {
+                  setViewedMapId(m.id);
+                  setConfirmMapDelete(false);
+                }}
+                className={`max-w-[180px] truncate rounded border px-2.5 py-1.5 font-medium ${
+                  m.id === viewedMap?.id
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--fg-muted)] hover:text-[var(--fg)]'
+                }`}
+              >
+                {m.name}
+              </button>
+            ))}
+            <input
+              type="text"
+              aria-label="Name der neuen Unterkarte"
+              value={newMapName}
+              onChange={(e) => setNewMapName(e.target.value)}
+              placeholder="Neue Unterkarte..."
+              className="w-36 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-[var(--fg)]"
+            />
+            <label className="cursor-pointer rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 py-1.5 font-medium text-[var(--fg)] focus-within:border-[var(--accent)] hover:border-[var(--accent)]">
+              Kartenbild wählen
+              <input
+                type="file"
+                accept="image/*"
+                aria-label="Bild der neuen Unterkarte"
+                className="sr-only"
+                onChange={(e) => void handleAddMap(e)}
+              />
+            </label>
+            {viewedMap && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!confirmMapDelete) {
+                    setConfirmMapDelete(true);
+                    return;
+                  }
+                  setConfirmMapDelete(false);
+                  setViewedMapId(undefined);
+                  dispatch({ type: 'map.delete', mapId: viewedMap.id });
+                }}
+                className="rounded border border-red-500/40 px-2.5 py-1.5 font-medium text-red-400"
+              >
+                {confirmMapDelete
+                  ? 'Wirklich löschen? Orte wandern auf die Weltkarte'
+                  : 'Unterkarte löschen'}
+              </button>
+            )}
+            {mapNotice && (
+              <span role="status" className="text-red-400">
+                {mapNotice}
+              </span>
+            )}
           </div>
 
           {placingPin && (
@@ -400,7 +525,12 @@ export function WorldMapTab({
               };
               const targetId = draggingToken.charId;
               setDraggingToken(null);
-              dispatch({ type: 'character.moveOnMap', characterId: targetId, x: pos.x, y: pos.y });
+              dispatch({
+                type: 'character.moveOnMap',
+                characterId: targetId,
+                x: pos.x,
+                y: pos.y,
+              });
             }}
             onPointerLeave={() => {
               if (!draggingToken) return;
@@ -419,13 +549,13 @@ export function WorldMapTab({
             }`}
           >
             <img
-              src={state.world.mapImage}
-              alt={`Karte von ${state.world.name}`}
+              src={viewedMap ? subMapImageSrc(viewedMap) : state.world.mapImage}
+              alt={viewedMap ? `Karte ${viewedMap.name}` : `Karte von ${state.world.name}`}
               referrerPolicy="no-referrer"
               draggable={false}
               className="h-full w-full object-cover pointer-events-none"
             />
-            {state.locations.map((loc) => {
+            {state.locations.filter(isOnViewedMap).map((loc) => {
               const isSelected = loc.id === selectedLoc?.id;
               const isLive = loc.id === state.stage.activeLocationId && state.stage.mode === 'scene';
               return (
@@ -460,7 +590,12 @@ export function WorldMapTab({
             {/* Draggable Character Tokens */}
             {showTokens &&
               activeCharacters
-                .filter((c) => typeof c.mapX === 'number' && typeof c.mapY === 'number')
+                .filter(
+                  (c) =>
+                    isOnViewedMap(c) &&
+                    typeof c.mapX === 'number' &&
+                    typeof c.mapY === 'number'
+                )
                 .map((char) => {
                   const isDragging = draggingToken?.charId === char.id;
                   const x = isDragging ? draggingToken.x : (char.mapX as number);
@@ -535,7 +670,11 @@ export function WorldMapTab({
           <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--fg-muted)]">
             <span>Figuren auf Karte:</span>
             {activeCharacters.map((c) => {
-              const hasPos = typeof c.mapX === 'number' && typeof c.mapY === 'number';
+              const hasPos =
+                isOnViewedMap(c) &&
+                typeof c.mapX === 'number' &&
+                typeof c.mapY === 'number';
+              const anchor = selectedLoc && isOnViewedMap(selectedLoc) ? selectedLoc : undefined;
               return (
                 <button
                   key={c.id}
@@ -544,8 +683,9 @@ export function WorldMapTab({
                     dispatch({
                       type: 'character.moveOnMap',
                       characterId: c.id,
-                      x: selectedLoc?.x ?? 50,
-                      y: Math.min(94, (selectedLoc?.y ?? 50) + 4),
+                      x: anchor?.x ?? 50,
+                      y: Math.min(94, (anchor?.y ?? 50) + 4),
+                      mapId: viewedMap?.id ?? null,
                     })
                   }
                   className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[11px] text-[var(--fg)] hover:border-[var(--accent)]"
