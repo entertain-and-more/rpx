@@ -17,7 +17,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { GenreTheme, MapLocation, SessionState, StateAction } from '../../shared/types';
-import { createId } from '../../shared/engine';
+import { createId, subMapImageSrc } from '../../shared/engine';
 import {
   arrayBufferToBase64,
   buildGmAuthHeaders,
@@ -549,7 +549,7 @@ export function WorldMapTab({
             }`}
           >
             <img
-              src={viewedMap?.image ?? state.world.mapImage}
+              src={viewedMap ? subMapImageSrc(viewedMap) : state.world.mapImage}
               alt={viewedMap ? `Karte ${viewedMap.name}` : `Karte von ${state.world.name}`}
               referrerPolicy="no-referrer"
               draggable={false}

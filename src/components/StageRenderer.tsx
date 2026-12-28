@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Compass, Dices, Sparkles, MapPin, Shield, Sword } from 'lucide-react';
+import { subMapImageSrc } from '../shared/engine';
 import type { SessionState } from '../shared/types';
 
 interface StageRendererProps {
@@ -133,7 +134,7 @@ export function StageRenderer({
       {stage.mode === 'map' && (
         <div className="relative h-full w-full">
           <img
-            src={activeSubMap?.image ?? state.world.mapImage}
+            src={activeSubMap ? subMapImageSrc(activeSubMap) : state.world.mapImage}
             alt={activeSubMap ? `Karte ${activeSubMap.name}` : `Weltkarte ${state.world.name}`}
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover"

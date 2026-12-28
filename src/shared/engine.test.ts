@@ -460,6 +460,10 @@ test('sub maps keep places and tokens in step and stay hidden from players until
   };
   const place = { ...state.locations[0], id: 'loc_crypt', name: 'Krypta', mapId: 'map_crypt' };
   act({ type: 'map.save', map: { id: 'map_crypt', name: 'Verlies', image: 'data:image/png;base64,AA==' } });
+  for (const image of ['https://example.org/karte.png', 'javascript:alert(1)', '']) {
+    act({ type: 'map.save', map: { id: 'map_foreign', name: 'Fremd', image } });
+  }
+  assert.deepEqual(state.world.subMaps?.map((m) => m.id), ['map_crypt']);
   act({ type: 'location.add', location: place });
   act({ type: 'character.moveOnMap', characterId: 'char_karin', x: 40, y: 40, mapId: 'map_crypt' });
   const karin = () => state.characters.find((c) => c.id === 'char_karin')!;

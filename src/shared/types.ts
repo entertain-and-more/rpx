@@ -60,7 +60,7 @@ export interface LocationHandout {
 export interface SubMap {
   id: string;
   name: string;
-  image: string;
+  image: string; // embedded image, data:image/...;base64,...
 }
 
 export interface MapLocation {

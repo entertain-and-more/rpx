@@ -8,6 +8,7 @@ import type {
   RoadDef,
   SessionState,
   StateAction,
+  SubMap,
   TranscriptEntry,
   VehicleDef,
 } from './types.ts';
@@ -318,6 +319,11 @@ export function isChatMessageVisibleToViewer(
   );
 }
 
+/** Sub maps are always embedded, so showing one never makes a player's device load a foreign address. */
+export function subMapImageSrc(map: SubMap): string {
+  return `data:image/jpeg;base64,${map.image.slice(map.image.indexOf(',') + 1)}`;
+}
+
 export function filterStateForViewer(
   state: SessionState,
   viewer: StateViewer
@@ -573,7 +579,9 @@ export function applyStateAction(
         name: String(action.map?.name ?? '').trim().slice(0, 80),
         image: String(action.map?.image ?? ''),
       };
-      if (!map.id || !map.name || !map.image) return base;
+      if (!map.id || !map.name || !/^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+$/.test(map.image)) {
+        return base;
+      }
       const subMaps = base.world.subMaps ?? [];
       return {
         ...base,
