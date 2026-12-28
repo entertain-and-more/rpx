@@ -74,6 +74,8 @@ Open:
 - **Beamer / TV Player Stage:** `http://127.0.0.1:3000/stage`
 - **Smartphone Companion:** `http://127.0.0.1:3000/play` (or scan the QR code in *KI & Schnittstelle*)
 
+The interface is available in German and English (`DE | EN` switch in the GM console and the smartphone view, saved per device; the browser language decides until you choose). Campaign content is not translated.
+
 ---
 
 ## Offline Mode & Optional AI
