@@ -620,7 +620,10 @@ export function DirectorTab({
                 aria-label={t('Nachricht im Hauptchat')}
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
-                placeholder={t('Als {speaker} schreiben — direkte Rede in "Anführungszeichen"...', { speaker })}
+                placeholder={t('Als {speaker} schreiben — direkte Rede in "Anführungszeichen"...', {
+                  // Display only: the stored default speaker stays German.
+                  speaker: speakerRole === 'gm' && speaker === 'Spielleiter' ? t('Spielleiter') : speaker,
+                })}
                 className="min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--fg)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--accent)] focus:outline-none"
               />
               <button
