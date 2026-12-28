@@ -326,6 +326,10 @@ export function filterStateForViewer(
     return state;
   }
   const ownId = viewer.role === 'player' ? viewer.characterId : undefined;
+  // Without a PIN anyone may pick the character on /play, so there is nothing to protect
+  const openCharacterIds = new Set(
+    state.characters.filter((c) => c.category === 'pc' && !c.hasPin).map((c) => c.id)
+  );
   const shownWidget =
     state.stage.mode === 'widget'
       ? state.widgets.find((w) => w.id === state.stage.activeWidgetId) ?? state.widgets[0]
@@ -361,7 +365,9 @@ export function filterStateForViewer(
     typicalItems: [],
     uniqueItems: state.uniqueItems.filter(
       (item) =>
-        item === shownItem || (item.ownerType === 'character' && item.ownerId === ownId)
+        item === shownItem ||
+        (item.ownerType === 'character' &&
+          (item.ownerId === ownId || openCharacterIds.has(item.ownerId)))
     ),
     characters: state.characters.map((c) =>
       c.id === ownId

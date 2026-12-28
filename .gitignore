@@ -1,5 +1,7 @@
 # Dependencies & Build Outputs
 node_modules/
+# bun.lock is the maintained lockfile
+package-lock.json
 dist/
 dist-server/
 build/

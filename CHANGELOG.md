@@ -7,7 +7,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ### Sicherheit
 - Der anmeldefreie Zugriff auf dem eigenen Rechner und das Sitzungs-Cookie gelten nur noch für RPX-eigene Seiten unter `localhost`, `127.0.0.1` oder `[::1]`. Wer das Regiepult unter einem anderen Namen öffnet, meldet sich mit dem GM-Token an.
-- Bühne, Smartphone-Ansicht und nicht angemeldete Clients erhalten keine Tischmitschrift, Handlungsnotizen, Schnappschüsse, KI-Anweisungen, Handouts, Orts-Auslöser, vorbereiteten Widgets, nicht gezeigten Gegenstände und privaten Dossierfelder mehr. Das gilt auch für `/api/v1/context`, `/llms.txt` und `/SKILL.md`. **Agenten auf einem anderen Rechner brauchen für die Mitschrift jetzt das GM-Token.**
+- Bühne, Smartphone-Ansicht und nicht angemeldete Clients erhalten keine Tischmitschrift, Handlungsnotizen, Schnappschüsse, KI-Anweisungen, Handouts, Orts-Auslöser, vorbereiteten Widgets, nicht gezeigten Gegenstände und privaten Dossierfelder mehr. Das Inventar von Spielfiguren ohne PIN bleibt sichtbar, mit PIN sieht es nur, wer ihn eingegeben hat. Das gilt auch für `/api/v1/context`, `/llms.txt` und `/SKILL.md`. **Agenten auf einem anderen Rechner brauchen für die Mitschrift jetzt das GM-Token.**
 - Nach fünf Fehlversuchen ist die Anmeldung für Spielleitung oder Spieler bis zu 60 Sekunden gesperrt (`429`).
 - Fehlerhafte Cookies und WebSocket-Pakete beenden den Server nicht mehr; WebSocket-Nachrichten sind auf 2 MB begrenzt.
 - Der Entwicklungsserver (`npm run dev`) gibt den Datenordner nicht mehr als Dateien heraus.
@@ -19,6 +19,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - Beim Zurücksetzen einer Kampagne bleibt der bisherige Stand als ZIP unter `data/backups/before_reset_*.zip` erhalten. Bisher überschrieb der nächste Speichervorgang die einzige Sicherung.
 - Änderungen, die während einer laufenden KI-Antwort gemacht werden, gehen nicht mehr verloren. Wird die Kampagne währenddessen gewechselt, wird das KI-Ergebnis verworfen (`409`).
 - Importierte Kampagnen übernehmen keine PIN-Kennzeichen der zuvor aktiven Kampagne mehr.
+- Die Smartphone-Ansicht fragt den PIN erneut ab, wenn die Anmeldung nicht mehr gilt, zum Beispiel nach einem Serverneustart oder PIN-Wechsel. In Kampagnen ohne die Beispielfigur wirkt die Anmeldung jetzt auch auf Inventar und Flüsternachrichten.
 
 ## [2.0.0] - 2026-12-06
 

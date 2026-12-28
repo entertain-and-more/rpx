@@ -1605,6 +1605,13 @@ test('Hardening: public views and the public context carry no GM-only material',
       JSON.stringify({ text: 'NUR_SPIELLEITUNG am Tisch gesprochen' })
     );
     await act({ type: 'plot.add', title: 'NUR_SPIELLEITUNG', category: 'scene', summary: 'x' });
+    await rawRequest(
+      inst.port,
+      'POST',
+      '/api/v1/characters/char_karin/pin',
+      JSON_HEADERS,
+      JSON.stringify({ pin: '4711' })
+    );
 
     const gm = await rawRequest(inst.port, 'GET', '/api/v1/state');
     assert.ok(JSON.parse(gm.text).transcript.length > 0);
@@ -1616,7 +1623,12 @@ test('Hardening: public views and the public context carry no GM-only material',
       const view = JSON.parse(res.text);
       assert.ok(!res.text.includes('NUR_SPIELLEITUNG'), route);
       assert.equal(view.agents.systemPrompts.gm, '');
-      assert.deepEqual(view.uniqueItems, []);
+      assert.ok(
+        view.uniqueItems.every(
+          (i: { ownerType: string; ownerId: string }) =>
+            i.ownerType === 'character' && i.ownerId !== 'char_karin'
+        )
+      );
       assert.ok(view.locations.every((l: { triggers: object }) => !Object.keys(l.triggers).length));
       assert.deepEqual(view.widgets, view.stage.mode === 'widget' ? view.widgets : []);
       assert.ok(
@@ -1630,6 +1642,45 @@ test('Hardening: public views and the public context carry no GM-only material',
     }
     const own = await rawRequest(inst.port, 'GET', '/api/v1/context');
     assert.ok(own.text.includes('NUR_SPIELLEITUNG'));
+  });
+});
+
+test('Hardening: companions keep the inventory without a PIN and need the PIN once it is set', async () => {
+  await withServer({}, async ({ inst }) => {
+    const post = (route: string, body: unknown) =>
+      rawRequest(inst.port, 'POST', route, JSON_HEADERS, JSON.stringify(body));
+    const itemsOf = async (id: string, headers = {}) => {
+      const res = await rawRequest(inst.port, 'GET', '/api/v1/state?view=play', headers);
+      return JSON.parse(res.text).uniqueItems.filter((i: { ownerId: string }) => i.ownerId === id);
+    };
+    const karin = 'char_karin';
+    assert.ok((await itemsOf(karin)).length > 0, 'no PIN: anyone at the table may pick her');
+
+    await post(`/api/v1/characters/${karin}/pin`, { pin: '4711' });
+    assert.deepEqual(await itemsOf(karin), []);
+    const { token } = JSON.parse(
+      (await post('/api/v1/play/auth', { characterId: karin, pin: '4711' })).text
+    );
+    assert.ok((await itemsOf(karin, { 'X-RPX-Player-Token': token })).length > 0);
+
+    const ws = new WebSocket(`ws://127.0.0.1:${inst.port}/ws?view=play&playerToken=${token}`);
+    try {
+      const lost = new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('no auth:error received')), 5000);
+        ws.addEventListener('message', (event) => {
+          const msg = JSON.parse(String(event.data));
+          if (msg.type === 'auth:error') {
+            clearTimeout(timer);
+            resolve(msg.code);
+          }
+        });
+      });
+      await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }));
+      await post(`/api/v1/characters/${karin}/pin`, { pin: '0815' });
+      assert.equal(await lost, 'player_auth_invalid');
+    } finally {
+      ws.close();
+    }
   });
 });
 
