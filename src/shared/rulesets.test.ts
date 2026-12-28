@@ -26,6 +26,7 @@ test('armour classes become protection, so plate does not make its wearer invuln
   const ruleset = {
     armors: {
       plate: { name: 'Platte', protection_min: 18, protection_max: 18, protection_avg: 18, reliability: 0.8 },
+      none: { name: 'Ungerüstet', protection_min: 10, protection_max: 10, protection_avg: 10, reliability: 1 },
       shield: { name: 'Schild', protection_min: 2, protection_max: 2, protection_avg: 2, reliability: 0.95 },
     },
   };
@@ -33,6 +34,7 @@ test('armour classes become protection, so plate does not make its wearer invuln
   assert.equal(convertedArmorClass, true);
   assert.equal(patch.armors.find((a) => a.name === 'Platte')!.maxProtection, 8);
   assert.equal(patch.armors.find((a) => a.name === 'Schild')!.maxProtection, 2);
+  assert.equal(patch.armors.find((a) => a.name === 'Ungerüstet')!.maxProtection, 0);
 });
 
 test('broken ruleset files are rejected or reduced to usable values', () => {

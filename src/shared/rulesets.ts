@@ -59,7 +59,7 @@ function toArmor(entry: Entry, isArmorClass: boolean): ArmorDef {
   const convert = (value: unknown, fallback: number) => {
     const raw = number(value, fallback, 0, 9999);
     // Shields are listed as a plain bonus (+2) even where armour uses a class.
-    return isArmorClass && raw > BASE_ARMOR_CLASS ? raw - BASE_ARMOR_CLASS : raw;
+    return isArmorClass && raw >= BASE_ARMOR_CLASS ? raw - BASE_ARMOR_CLASS : raw;
   };
   const minProtection = convert(entry.protection_min, 0);
   const maxProtection = Math.max(minProtection, convert(entry.protection_max, 0));
@@ -117,7 +117,7 @@ export function importRuleset(current: RuleAdapters, input: unknown): RulesetImp
   const values = rawArmors.map((a) => number(a.protection_max, 0, 0, 9999));
   const convertedArmorClass =
     values.some((v) => v > BASE_ARMOR_CLASS) &&
-    values.every((v) => v > BASE_ARMOR_CLASS || v <= 3);
+    values.every((v) => v >= BASE_ARMOR_CLASS || v <= 3);
 
   const attributes = isRecord(input.attributes) ? input.attributes.primary : undefined;
   const fields = (Array.isArray(attributes) ? attributes : [])
