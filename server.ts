@@ -16,6 +16,7 @@ import {
   type StateViewer,
 } from './src/shared/engine.ts';
 import {
+  attachPinFlags,
   createCampaign,
   deleteCampaign,
   exportCampaignZip,
@@ -37,7 +38,9 @@ import {
 import {
   GM_SESSION_COOKIE,
   extractBearerToken,
+  clearAuthFailures,
   extractPlayerToken,
+  getAuthLockSeconds,
   getOrCreateGmToken,
   hasCharacterPin,
   isGmAuthorizedRequest,
@@ -45,6 +48,7 @@ import {
   isLoopbackRequest,
   issueGmSessionCookie,
   issuePlayerToken,
+  recordAuthFailure,
   resolveAuthenticatedPlayerId,
   revokeGmSessionCookie,
   setCharacterPin,
@@ -58,6 +62,7 @@ import {
   isPythonRunnerEnabled,
   runSandboxedPython,
 } from './server/pythonRunner.ts';
+import { getDataRoot } from './server/fsUtils.ts';
 import { renderLlmsTxt, renderSkillMd } from './server/agentDocs.ts';
 import {
   AiOfflineError,
@@ -108,6 +113,44 @@ function sendAiRouteError(
   });
 }
 
+function sendCampaignChanged(res: express.Response) {
+  return res.status(409).json({
+    ok: false,
+    code: 'campaign_changed',
+    error: 'Die Kampagne wurde inzwischen gewechselt. Das Ergebnis wurde verworfen.',
+  });
+}
+
+/** Answers with 429 and returns true while too many failed logins are on record. */
+function rejectWhileLocked(res: express.Response, key: string): boolean {
+  const seconds = getAuthLockSeconds(key);
+  if (seconds === 0) return false;
+  res.setHeader('Retry-After', String(seconds));
+  res.status(429).json({
+    ok: false,
+    code: 'auth_locked',
+    error: `Zu viele Fehlversuche. Bitte in ${seconds} Sekunden erneut versuchen.`,
+  });
+  return true;
+}
+
+/** Vite replaces its default list with ours, so the defaults are repeated here. */
+function getViteDenyList(): string[] {
+  const dataRoot = getDataRoot()
+    .replace(/\\/g, '/')
+    .replace(/[()[\]{}!*?+@|]/g, '\\$&');
+  return [
+    '.env',
+    '.env.*',
+    '*.{crt,pem,key,p12,pfx,cer,der}',
+    '.npmrc',
+    '.yarnrc.yml',
+    '**/.git/**',
+    // Campaign data, player PINs and the GM token
+    `${dataRoot}/**`,
+  ];
+}
+
 export async function createChronikApp(options?: {
   withVite?: boolean;
 }): Promise<{
@@ -120,12 +163,14 @@ export async function createChronikApp(options?: {
 }> {
   const app = express();
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2 * 1024 * 1024 });
 
   app.use(express.json({ limit: '35mb' }));
 
   const gmToken = getOrCreateGmToken();
   let state: SessionState = loadPersistedState();
+  // Changes whenever the whole campaign is replaced, so late async results can be dropped.
+  let campaignEpoch = 0;
 
   function viewerCacheKey(viewer: StateViewer): string {
     return viewer.role === 'player' ? `player:${viewer.characterId}` : viewer.role;
@@ -308,6 +353,9 @@ export async function createChronikApp(options?: {
   }
 
   wss.on('connection', (ws, req) => {
+    // Without a listener, a malformed frame would end the whole process.
+    ws.on('error', () => ws.terminate());
+
     const session = resolveInitialWsSession(req);
     wsClientState.set(ws, session);
     sendStateSync(ws);
@@ -333,7 +381,14 @@ export async function createChronikApp(options?: {
           soundId?: string;
         };
         if (msg.type === 'gm:auth') {
-          if (!session.forcedStage && verifyGmToken(msg.token)) {
+          const lockKey = `gm:${req.socket.remoteAddress}`;
+          const locked = getAuthLockSeconds(lockKey) > 0;
+          const valid = !session.forcedStage && !locked && verifyGmToken(msg.token);
+          if (!valid && !session.forcedStage && !locked) {
+            recordAuthFailure(lockKey);
+          }
+          if (valid) {
+            clearAuthFailures(lockKey);
             session.gmAuthorized = true;
             session.playerToken = undefined;
             ws.send(JSON.stringify({ type: 'auth:ok', authorized: true }));
@@ -413,11 +468,15 @@ export async function createChronikApp(options?: {
 
   // Open LLM Discovery & Playbook endpoints
   app.get('/llms.txt', (req, res) => {
-    res.type('text/plain; charset=utf-8').send(renderLlmsTxt(getBaseUrl(req), state));
+    res.type('text/plain; charset=utf-8').send(
+      renderLlmsTxt(getBaseUrl(req), filterStateForViewer(state, resolveHttpStateViewer(req)))
+    );
   });
 
   app.get('/SKILL.md', (req, res) => {
-    res.type('text/markdown; charset=utf-8').send(renderSkillMd(getBaseUrl(req), state));
+    res.type('text/markdown; charset=utf-8').send(
+      renderSkillMd(getBaseUrl(req), filterStateForViewer(state, resolveHttpStateViewer(req)))
+    );
   });
 
   // GM Auth & Runtime Status Endpoints (A2 + A4 + A5)
@@ -443,13 +502,17 @@ export async function createChronikApp(options?: {
 
   app.post('/api/v1/gm/auth', (req, res) => {
     const candidate = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    const lockKey = `gm:${req.socket.remoteAddress}`;
+    if (rejectWhileLocked(res, lockKey)) return;
     if (!verifyGmToken(candidate)) {
+      recordAuthFailure(lockKey);
       return res.status(401).json({
         ok: false,
         code: 'gm_auth_invalid',
         error: 'Ungültiger GM-Zugangs-Token.',
       });
     }
+    clearAuthFailures(lockKey);
     const cookieId = issueGmSessionCookie();
     res.setHeader(
       'Set-Cookie',
@@ -479,7 +542,8 @@ export async function createChronikApp(options?: {
 
   app.get('/api/v1/context', (req, res) => {
     const sinceParam = req.query.since ? Number(req.query.since) : undefined;
-    const delta = buildDeltaContext(state, {
+    const visible = filterStateForViewer(state, resolveHttpStateViewer(req));
+    const delta = buildDeltaContext(visible, {
       sinceIndex: Number.isFinite(sinceParam) ? sinceParam : undefined,
     });
     res.json(delta);
@@ -612,9 +676,13 @@ export async function createChronikApp(options?: {
       return res.status(404).json({ error: 'Charakter nicht gefunden.' });
     }
     if (hasCharacterPin(characterId)) {
+      const lockKey = `pin:${characterId}:${req.socket.remoteAddress}`;
+      if (rejectWhileLocked(res, lockKey)) return;
       if (!verifyCharacterPin(characterId, pin)) {
+        recordAuthFailure(lockKey);
         return res.status(401).json({ error: 'Falscher Spieler-PIN. Bitte erneut versuchen.' });
       }
+      clearAuthFailures(lockKey);
     }
     const token = issuePlayerToken(characterId);
     return res.json({ ok: true, characterId, token });
@@ -710,7 +778,11 @@ export async function createChronikApp(options?: {
       if (typeof code !== 'string' || !code.trim()) {
         return res.status(400).json({ error: 'Python-Code erforderlich.' });
       }
+      const epoch = campaignEpoch;
       const pyRes = await runSandboxedPython(code, state);
+      if (campaignEpoch !== epoch) {
+        return sendCampaignChanged(res);
+      }
 
       let widget: StageWidget | undefined;
       if (pushToStage !== false) {
@@ -807,6 +879,7 @@ export async function createChronikApp(options?: {
         activate,
       });
       if (activate) {
+        campaignEpoch++;
         state = result.state;
         broadcastStateSync();
       }
@@ -825,6 +898,7 @@ export async function createChronikApp(options?: {
   app.post('/api/v1/campaigns/:id/activate', requireGmAuth, (req, res) => {
     try {
       const result = switchCampaign(req.params.id);
+      campaignEpoch++;
       state = result.state;
       broadcastStateSync();
       return res.json({
@@ -883,6 +957,7 @@ export async function createChronikApp(options?: {
       const activate = req.body?.activate !== false;
       const imported = importCampaignZip(zipBuffer, { name, activate });
       if (activate) {
+        campaignEpoch++;
         state = imported.state;
         broadcastStateSync();
       }
@@ -901,7 +976,11 @@ export async function createChronikApp(options?: {
   // Versioned World Snapshots (GM-only)
   app.post('/api/v1/worlds/snapshot', requireGmAuth, async (_req, res) => {
     try {
+      const epoch = campaignEpoch;
       const { summary, storyTitle } = await generateWorldSnapshotSummary(state);
+      if (campaignEpoch !== epoch) {
+        return sendCampaignChanged(res);
+      }
       const meta = saveWorldSnapshot(state, summary, storyTitle);
       const next: SessionState = {
         ...state,
@@ -949,14 +1028,22 @@ export async function createChronikApp(options?: {
         },
       ],
     };
-    commitState(next);
+    campaignEpoch++;
+    commitState(attachPinFlags(next));
     return res.json({ ok: true, state });
   });
 
   app.post('/api/v1/session/reset', requireGmAuth, (_req, res) => {
-    const fresh = resetToSeedState();
-    commitState(fresh);
-    res.json({ ok: true, state: fresh });
+    try {
+      const fresh = resetToSeedState();
+      campaignEpoch++;
+      commitState(fresh);
+      return res.json({ ok: true, state: fresh });
+    } catch (err) {
+      return res.status(500).json({
+        error: err instanceof Error ? err.message : 'Zurücksetzen fehlgeschlagen.',
+      });
+    }
   });
 
   // Workspace Files API (GM-only)
@@ -992,8 +1079,12 @@ export async function createChronikApp(options?: {
         typeof instruction === 'string' && instruction.trim()
           ? instruction.trim()
           : 'Reagiere passend auf das aktuelle Spielgeschehen.';
+      const epoch = campaignEpoch;
       const result = await runAgentTurn(state, validAgent, promptText, characterId);
-      commitState(result.nextState);
+      if (campaignEpoch !== epoch) {
+        return sendCampaignChanged(res);
+      }
+      commitState(result.apply(state));
 
       let ttsAudioBase64: string | undefined;
       const shouldSpeak =
@@ -1049,6 +1140,7 @@ export async function createChronikApp(options?: {
   app.post('/api/v1/ai/listen', requireGmAuth, async (req, res) => {
     try {
       const { audioBase64, mimeType, text: rawText, source, speakerHint } = req.body ?? {};
+      const epoch = campaignEpoch;
       let transcriptText = typeof rawText === 'string' ? rawText.trim() : '';
 
       if (!transcriptText && typeof audioBase64 === 'string' && audioBase64.length > 0) {
@@ -1057,6 +1149,9 @@ export async function createChronikApp(options?: {
 
       if (!transcriptText) {
         return res.json({ ok: true, skipped: true, reason: 'Keine Sprache erkannt.' });
+      }
+      if (campaignEpoch !== epoch) {
+        return sendCampaignChanged(res);
       }
 
       const entryId = createId('tr');
@@ -1098,7 +1193,10 @@ export async function createChronikApp(options?: {
       let evaluationWarning: string | undefined;
       try {
         evaluation = await evaluateTableUtteranceAndRespond(state, entryId, transcriptText);
-        commitState(evaluation.nextState);
+        if (campaignEpoch !== epoch) {
+          return sendCampaignChanged(res);
+        }
+        commitState(evaluation.apply(state));
         if (evaluation.ttsAudioBase64) {
           broadcast({
             type: 'tts:play',
@@ -1108,6 +1206,9 @@ export async function createChronikApp(options?: {
           });
         }
       } catch (evalErr) {
+        if (campaignEpoch !== epoch) {
+          return sendCampaignChanged(res);
+        }
         evaluationWarning =
           evalErr instanceof Error ? evalErr.message : 'Rollen-Prüfung nicht verfügbar.';
         commitState(
@@ -1130,7 +1231,9 @@ export async function createChronikApp(options?: {
         chronistTriggered = true;
         runBiographSync(state)
           .then((bioRes) => {
-            commitState(bioRes.nextState);
+            if (campaignEpoch === epoch) {
+              commitState(bioRes.apply(state));
+            }
           })
           .catch(() => {
             // Non-blocking background sync
@@ -1162,8 +1265,12 @@ export async function createChronikApp(options?: {
 
   app.post('/api/v1/ai/biograph', requireGmAuth, async (_req, res) => {
     try {
+      const epoch = campaignEpoch;
       const result = await runBiographSync(state);
-      commitState(result.nextState);
+      if (campaignEpoch !== epoch) {
+        return sendCampaignChanged(res);
+      }
+      commitState(result.apply(state));
       return res.json({
         ok: true,
         available: true,
@@ -1183,7 +1290,11 @@ export async function createChronikApp(options?: {
       if (!prompt) {
         return res.status(400).json({ error: 'Bitte beschreibe die gewünschte Visualisierung.' });
       }
+      const epoch = campaignEpoch;
       const widget = await generateStageWidgetWithAi(state, prompt);
+      if (campaignEpoch !== epoch) {
+        return sendCampaignChanged(res);
+      }
       const next = applyStateAction(state, {
         type: 'widget.push',
         widget,
@@ -1257,7 +1368,10 @@ export async function createChronikApp(options?: {
   if (useVite) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        fs: { deny: getViteDenyList() },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);

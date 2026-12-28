@@ -241,7 +241,11 @@ function parseCookieValue(cookieHeader: string | undefined, name: string): strin
     if (idx <= 0) continue;
     const k = part.slice(0, idx).trim();
     if (k === name) {
-      return decodeURIComponent(part.slice(idx + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return undefined;
+      }
     }
   }
   return undefined;
@@ -282,6 +286,74 @@ export function isLoopbackAddress(remoteAddress: string | undefined): boolean {
   return normalized === '127.0.0.1' || normalized === '::1';
 }
 
+const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+function parseUrl(value: string): URL | undefined {
+  try {
+    return new URL(value);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The browser-visible host must itself be a loopback name, not just the socket. */
+function hasLoopbackHost(headers: IncomingMessage['headers']): boolean {
+  if (!headers.host) return false;
+  const parsed = parseUrl(`http://${headers.host}`);
+  return Boolean(parsed && LOOPBACK_HOSTNAMES.has(parsed.hostname));
+}
+
+/**
+ * True when a request was triggered by a page of another origin. Browsers do not
+ * apply CORS to WebSockets or simple POSTs, so implicit credentials (loopback,
+ * session cookie) must not count for them. Clients without these headers
+ * (curl, agents, scripts) are unaffected.
+ */
+export function isCrossOriginRequest(headers: IncomingMessage['headers']): boolean {
+  const origin = headers.origin;
+  if (origin === undefined) {
+    return headers['sec-fetch-site'] === 'cross-site';
+  }
+  const parsed = parseUrl(origin);
+  if (!parsed) return true;
+  const appUrl = process.env.APP_URL ? parseUrl(process.env.APP_URL) : undefined;
+  if (appUrl && appUrl.origin === parsed.origin) return false;
+  const forwardedHost = headers['x-forwarded-host'];
+  return parsed.host !== headers.host && parsed.host !== forwardedHost;
+}
+
+const MAX_AUTH_FAILURES = 5;
+const AUTH_LOCK_MS = 60_000;
+const authFailures = new Map<string, { count: number; lastAt: number }>();
+
+/** Seconds until another attempt is allowed, or 0. */
+export function getAuthLockSeconds(key: string): number {
+  const entry = authFailures.get(key);
+  if (!entry) return 0;
+  const remaining = entry.lastAt + AUTH_LOCK_MS - Date.now();
+  if (remaining <= 0) {
+    authFailures.delete(key);
+    return 0;
+  }
+  return entry.count >= MAX_AUTH_FAILURES ? Math.ceil(remaining / 1000) : 0;
+}
+
+export function recordAuthFailure(key: string): void {
+  const now = Date.now();
+  for (const [k, entry] of authFailures) {
+    if (now - entry.lastAt > AUTH_LOCK_MS) authFailures.delete(k);
+  }
+  authFailures.set(key, { count: (authFailures.get(key)?.count ?? 0) + 1, lastAt: now });
+}
+
+export function clearAuthFailures(key?: string): void {
+  if (key === undefined) {
+    authFailures.clear();
+  } else {
+    authFailures.delete(key);
+  }
+}
+
 export function isLoopbackRequest(req: Pick<IncomingMessage, 'socket' | 'headers'>): boolean {
   if (process.env.RPX_GM_REQUIRE_TOKEN_ON_LOOPBACK === '1') {
     return false;
@@ -291,6 +363,9 @@ export function isLoopbackRequest(req: Pick<IncomingMessage, 'socket' | 'headers
     req.headers['forwarded'] !== undefined ||
     req.headers['x-real-ip'] !== undefined
   ) {
+    return false;
+  }
+  if (!hasLoopbackHost(req.headers) || isCrossOriginRequest(req.headers)) {
     return false;
   }
   return isLoopbackAddress(req.socket?.remoteAddress);
@@ -304,7 +379,7 @@ export function isGmAuthorizedRequest(
   if (headerToken && verifyGmToken(headerToken, dataRoot)) {
     return true;
   }
-  if (verifyGmSessionCookie(req.headers.cookie)) {
+  if (!isCrossOriginRequest(req.headers) && verifyGmSessionCookie(req.headers.cookie)) {
     return true;
   }
   return isLoopbackRequest(req);

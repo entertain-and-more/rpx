@@ -325,10 +325,58 @@ export function filterStateForViewer(
   if (viewer.role === 'gm') {
     return state;
   }
+  const ownId = viewer.role === 'player' ? viewer.characterId : undefined;
+  const shownWidget =
+    state.stage.mode === 'widget'
+      ? state.widgets.find((w) => w.id === state.stage.activeWidgetId) ?? state.widgets[0]
+      : undefined;
   return {
     ...state,
     chat: state.chat.filter((msg) =>
       isChatMessageVisibleToViewer(msg, viewer, state.characters)
+    ),
+    // GM-only material: table transcript, plot notes, archive, AI instructions
+    transcript: [],
+    plotLog: [],
+    snapshots: [],
+    agents: {
+      ...state.agents,
+      impulses: [],
+      systemPrompts: {
+        gm: '',
+        interactionModule: '',
+        worldDesigner: '',
+        biograph: '',
+        soloRole1: '',
+        soloRole2: '',
+      },
+    },
+    // Prepared widgets and handouts stay hidden until the GM shows them
+    widgets: shownWidget ? [shownWidget] : [],
+    locations: state.locations.map((l) => ({ ...l, handouts: [] })),
+    characters: state.characters.map((c) =>
+      c.id === ownId
+        ? c
+        : {
+            ...c,
+            dossier: {
+              ...c.dossier,
+              temperament: '',
+              strengths: [],
+              weaknesses: [],
+              preferences: '',
+              motivations: '',
+              background: '',
+              discoveredFacts: [],
+            },
+          }
+    ),
+    // A personal mission of a PIN-protected character is only for that player
+    missions: state.missions.filter(
+      (m) =>
+        m.scope === 'group' ||
+        m.assigneeId === ownId ||
+        !state.characters.some((c) => c.id === m.assigneeId && c.hasPin)
     ),
   };
 }

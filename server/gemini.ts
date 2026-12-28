@@ -211,13 +211,19 @@ const rpgToolDeclarations: FunctionDeclaration[] = [
   },
 ];
 
+/**
+ * Changes from an AI call, applied to the state that is current when the answer
+ * arrives. The state may have moved on while the model was thinking.
+ */
+export type StateUpdate = (current: SessionState) => SessionState;
+
 export async function runAgentTurn(
   state: SessionState,
   agent: 'gm' | 'world' | 'npc',
   instruction: string,
   characterId?: string
 ): Promise<{
-  nextState: SessionState;
+  apply: StateUpdate;
   replyText: string;
   speaker: string;
   appliedTools: string[];
@@ -270,7 +276,7 @@ export async function runAgentTurn(
     },
   });
 
-  let nextState = state;
+  const actions: StateAction[] = [];
   const appliedTools: string[] = [];
 
   if (response.functionCalls && response.functionCalls.length > 0) {
@@ -344,7 +350,7 @@ export async function runAgentTurn(
         typeof args.code === 'string'
       ) {
         try {
-          const pyRes = await runSandboxedPython(args.code, nextState);
+          const pyRes = await runSandboxedPython(args.code, state);
           action = {
             type: 'widget.push',
             widget: {
@@ -364,7 +370,7 @@ export async function runAgentTurn(
       }
 
       if (action) {
-        nextState = applyStateAction(nextState, action);
+        actions.push(action);
         appliedTools.push(call.name ?? 'tool');
       }
     }
@@ -375,14 +381,14 @@ export async function runAgentTurn(
     replyText = `Aktion ausgeführt (${appliedTools.join(', ')}).`;
   }
   if (replyText) {
-    nextState = applyStateAction(nextState, {
+    actions.push({
       type: 'chat.post',
       speaker,
       role: chatRole,
       text: replyText,
     });
     if (agent === 'npc' || state.agents.continuousSpeechEnabled) {
-      nextState = applyStateAction(nextState, {
+      actions.push({
         type: 'stage.setSubtitle',
         speaker,
         text: replyText,
@@ -390,7 +396,12 @@ export async function runAgentTurn(
     }
   }
 
-  return { nextState, replyText, speaker, appliedTools };
+  return {
+    apply: (current) => actions.reduce((acc, action) => applyStateAction(acc, action), current),
+    replyText,
+    speaker,
+    appliedTools,
+  };
 }
 
 export async function evaluateTableUtteranceAndRespond(
@@ -398,7 +409,7 @@ export async function evaluateTableUtteranceAndRespond(
   entryId: string,
   utteranceText: string
 ): Promise<{
-  nextState: SessionState;
+  apply: StateUpdate;
   interjected: boolean;
   decision: 'silent' | 'gm' | 'npc' | 'world';
   reason: string;
@@ -410,14 +421,14 @@ export async function evaluateTableUtteranceAndRespond(
   const gate = isInterjectionAllowed(state.agents);
   if (!gate.allowed) {
     const reason = gate.reason || 'KI bleibt still.';
-    const nextState = applyStateAction(state, {
-      type: 'transcript.updateDecision',
-      entryId,
-      aiDecision: 'silent',
-      aiReason: reason,
-    });
     return {
-      nextState,
+      apply: (current) =>
+        applyStateAction(current, {
+          type: 'transcript.updateDecision',
+          entryId,
+          aiDecision: 'silent',
+          aiReason: reason,
+        }),
       interjected: false,
       decision: 'silent',
       reason,
@@ -507,14 +518,14 @@ export async function evaluateTableUtteranceAndRespond(
   ).trim();
 
   if (!decisionParsed.shouldInterject || targetAgent === 'none') {
-    const nextState = applyStateAction(state, {
-      type: 'transcript.updateDecision',
-      entryId,
-      aiDecision: 'silent',
-      aiReason: reason,
-    });
     return {
-      nextState,
+      apply: (current) =>
+        applyStateAction(current, {
+          type: 'transcript.updateDecision',
+          entryId,
+          aiDecision: 'silent',
+          aiReason: reason,
+        }),
       interjected: false,
       decision: 'silent',
       reason,
@@ -527,27 +538,28 @@ export async function evaluateTableUtteranceAndRespond(
     `Reagiere kurz, natürlich und genau aus deiner Rolle auf das gerade am Tisch Gesagte: "${utteranceText}"`;
 
   const turn = await runAgentTurn(state, targetAgent, focusInstruction, decisionParsed.characterId);
-  const nextState = applyStateAction(turn.nextState, {
-    type: 'transcript.updateDecision',
-    entryId,
-    aiDecision: targetAgent,
-    aiReason: reason,
-    markInterjected: true,
-  });
+  const apply: StateUpdate = (current) =>
+    applyStateAction(turn.apply(current), {
+      type: 'transcript.updateDecision',
+      entryId,
+      aiDecision: targetAgent,
+      aiReason: reason,
+      markInterjected: true,
+    });
 
   let ttsAudioBase64: string | undefined;
   const shouldSpeakAloud =
-    nextState.agents.continuousSpeechEnabled ||
-    (targetAgent === 'npc' && nextState.agents.ttsEnabled);
+    state.agents.continuousSpeechEnabled ||
+    (targetAgent === 'npc' && state.agents.ttsEnabled);
 
   if (shouldSpeakAloud && turn.replyText) {
     try {
       const npcChar =
         targetAgent === 'npc'
-          ? nextState.characters.find((c) => c.id === decisionParsed.characterId) ??
-            nextState.characters.find((c) => c.name === turn.speaker)
+          ? state.characters.find((c) => c.id === decisionParsed.characterId) ??
+            state.characters.find((c) => c.name === turn.speaker)
           : undefined;
-      const voiceName = npcChar?.voiceName ?? nextState.agents.gmVoiceName ?? 'Kore';
+      const voiceName = npcChar?.voiceName ?? state.agents.gmVoiceName ?? 'Kore';
       const style =
         targetAgent === 'npc'
           ? `Lebendige deutsche Rollenspiel-Stimme für ${turn.speaker}`
@@ -559,7 +571,7 @@ export async function evaluateTableUtteranceAndRespond(
   }
 
   return {
-    nextState,
+    apply,
     interjected: true,
     decision: targetAgent,
     reason,
@@ -571,7 +583,7 @@ export async function evaluateTableUtteranceAndRespond(
 }
 
 export async function runBiographSync(state: SessionState): Promise<{
-  nextState: SessionState;
+  apply: StateUpdate;
   summary: string;
   discoveredCount: number;
 }> {
@@ -631,41 +643,45 @@ export async function runBiographSync(state: SessionState): Promise<{
     suggestedAudioCue?: string;
   };
 
-  let nextState = state;
-  if (parsed.plotTitle && parsed.plotSummary) {
-    nextState = applyStateAction(nextState, {
-      type: 'plot.add',
-      title: parsed.plotTitle,
-      category: 'milestone',
-      summary: parsed.plotSummary,
-    });
-  }
+  const updates = (parsed.characterUpdates ?? []).filter((upd) =>
+    state.characters.some((c) => c.id === upd.characterId)
+  );
+  const discoveredCount = updates.length;
 
-  let discoveredCount = 0;
-  for (const upd of parsed.characterUpdates ?? []) {
-    const existing = nextState.characters.find((c) => c.id === upd.characterId);
-    if (!existing) continue;
-    const facts = existing.dossier.discoveredFacts.includes(upd.newFact)
-      ? existing.dossier.discoveredFacts
-      : [...existing.dossier.discoveredFacts, upd.newFact];
-    nextState = applyStateAction(nextState, {
-      type: 'character.patch',
-      characterId: upd.characterId,
-      needsPatch: upd.mood ? { mood: upd.mood } : undefined,
-      dossierPatch: {
-        discoveredFacts: facts,
-        ...(upd.statusNote ? { statusNote: upd.statusNote } : {}),
-      },
-    });
-    discoveredCount++;
-  }
-
-  if (unanalyzed.length > 0) {
-    nextState = applyStateAction(nextState, {
-      type: 'transcript.markAnalyzed',
-      entryIds: unanalyzed.map((t) => t.id),
-    });
-  }
+  const apply: StateUpdate = (current) => {
+    let nextState = current;
+    if (parsed.plotTitle && parsed.plotSummary) {
+      nextState = applyStateAction(nextState, {
+        type: 'plot.add',
+        title: parsed.plotTitle,
+        category: 'milestone',
+        summary: parsed.plotSummary,
+      });
+    }
+    for (const upd of updates) {
+      const existing = nextState.characters.find((c) => c.id === upd.characterId);
+      if (!existing) continue;
+      const facts = existing.dossier.discoveredFacts.includes(upd.newFact)
+        ? existing.dossier.discoveredFacts
+        : [...existing.dossier.discoveredFacts, upd.newFact];
+      nextState = applyStateAction(nextState, {
+        type: 'character.patch',
+        characterId: upd.characterId,
+        needsPatch: upd.mood ? { mood: upd.mood } : undefined,
+        dossierPatch: {
+          discoveredFacts: facts,
+          ...(upd.statusNote ? { statusNote: upd.statusNote } : {}),
+        },
+      });
+    }
+    if (unanalyzed.length > 0) {
+      nextState = applyStateAction(nextState, {
+        type: 'transcript.markAnalyzed',
+        entryIds: unanalyzed.map((t) => t.id),
+      });
+    }
+    return nextState;
+  };
 
   const cueText = [
     parsed.suggestedSceneCue ? `Szenen-Impuls: ${parsed.suggestedSceneCue}` : '',
@@ -676,7 +692,7 @@ export async function runBiographSync(state: SessionState): Promise<{
 
   const summary = `Chronist aktualisiert: „${parsed.plotTitle ?? 'Chronik'}“${discoveredCount ? ` (${discoveredCount} Charakter-Fakten ergänzt)` : ''}${cueText ? ` — ${cueText}` : ''}.`;
 
-  return { nextState, summary, discoveredCount };
+  return { apply, summary, discoveredCount };
 }
 
 export async function generateStageWidgetWithAi(
