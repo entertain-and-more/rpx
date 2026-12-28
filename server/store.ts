@@ -617,6 +617,7 @@ export function importCampaignZip(
   if (!isValidSessionState(parsedSession)) {
     throw new Error('session.json im ZIP-Backup hat eine ungültige Struktur.');
   }
+  const hydrated = hydrateSessionState(parsedSession); // fails before anything is written
 
   const newId = `camp_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
   const campaignDir = getCampaignDir(newId);
@@ -635,7 +636,6 @@ export function importCampaignZip(
     }
   }
 
-  const hydrated = hydrateSessionState(parsedSession);
   atomicWriteFileSync(paths.backupSessionFile, JSON.stringify(hydrated, null, 2));
   seedWorkspaceFilesInDir(paths.workspaceDir, hydrated);
 

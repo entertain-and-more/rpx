@@ -413,7 +413,8 @@ export function filterStateForViewer(
       .filter((l) => !l.mapId || l.mapId === shownMapId || l.id === state.stage.activeLocationId)
       .map((l) => ({
         ...l,
-        mapId: l.mapId === shownMapId ? l.mapId : undefined,
+        // Not undefined: that would put the current place on the world map
+        mapId: l.mapId && l.mapId !== shownMapId ? 'hidden' : l.mapId,
         handouts: [],
         triggers: {},
       })),

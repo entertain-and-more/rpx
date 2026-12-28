@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -1180,7 +1181,7 @@ test('A3: corrupt session.json recovers from .bak into quarantine without silent
 });
 
 test('A3: Multi-campaign creation/switching/deletion and portable ZIP export/import + Zip-Slip rejection', async () => {
-  await withIsolatedEnv({}, () => {
+  await withIsolatedEnv({}, (tmpDir) => {
     const baseState = loadPersistedState();
     writeWorkspaceFile('quest_notes.md', '# Geheimer Keller\nSchlüssel im Brunnen.');
 
@@ -1239,6 +1240,27 @@ test('A3: Multi-campaign creation/switching/deletion and portable ZIP export/imp
     );
     const tamperedZip = createZipBuffer(tamperedEntries);
     assert.throws(() => importCampaignZip(tamperedZip), /Prüfsummenfehler/i);
+
+    // Negative test 3: a damaged state is refused before a campaign folder is written
+    const broken = Buffer.from(
+      JSON.stringify({ ...JSON.parse(parsedOrig.get('session.json')!.toString('utf-8')), locations: [null] })
+    );
+    badManifest.files['session.json'] = crypto.createHash('sha256').update(broken).digest('hex');
+    const brokenZip = createZipBuffer(
+      [...parsedOrig.entries()].map(([name, data]) => ({
+        name,
+        data:
+          name === 'manifest.json'
+            ? Buffer.from(JSON.stringify(badManifest), 'utf-8')
+            : name === 'session.json'
+              ? broken
+              : data,
+      }))
+    );
+    const campaignsDir = path.join(tmpDir, 'campaigns');
+    const before = fs.readdirSync(campaignsDir);
+    assert.throws(() => importCampaignZip(brokenZip));
+    assert.deepEqual(fs.readdirSync(campaignsDir), before);
   });
 });
 

@@ -485,7 +485,9 @@ test('sub maps keep places and tokens in step and stay hidden from players until
   act({ type: 'stage.showMap' });
   act({ type: 'location.enter', locationId: 'loc_crypt', targetView: 'exterior' });
   assert.ok(publicView().locations.some((l) => l.id === 'loc_crypt'), 'the current place is public');
+  act({ type: 'stage.showMap' });
   assert.ok(!JSON.stringify(publicView()).includes('map_crypt'));
+  assert.ok(publicView().locations.find((l) => l.id === 'loc_crypt')!.mapId, 'not a place of the world map');
   act({ type: 'location.leave', locationId: 'loc_crypt' });
   assert.equal(state.stage.activeMapId, 'map_crypt');
 
