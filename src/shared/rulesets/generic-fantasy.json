@@ -1,0 +1,215 @@
+{
+  "ruleset_id": "generic_fantasy",
+  "ruleset_name": "Generisches Fantasy",
+  "attributes": {
+    "primary": [
+      "Stärke",
+      "Geschick",
+      "Konstitution",
+      "Intelligenz",
+      "Weisheit",
+      "Charisma"
+    ]
+  },
+  "weapons": {
+    "dolch": {
+      "name": "Dolch",
+      "damage_min": 1,
+      "damage_max": 4,
+      "damage_avg": 2,
+      "accuracy": 0.9
+    },
+    "kurzschwert": {
+      "name": "Kurzschwert",
+      "damage_min": 2,
+      "damage_max": 6,
+      "damage_avg": 4,
+      "accuracy": 0.85
+    },
+    "langschwert": {
+      "name": "Langschwert",
+      "damage_min": 3,
+      "damage_max": 8,
+      "damage_avg": 5,
+      "accuracy": 0.8
+    },
+    "grossschwert": {
+      "name": "Großschwert",
+      "damage_min": 5,
+      "damage_max": 12,
+      "damage_avg": 8,
+      "accuracy": 0.7
+    },
+    "bogen": {
+      "name": "Bogen",
+      "damage_min": 2,
+      "damage_max": 8,
+      "damage_avg": 5,
+      "accuracy": 0.75
+    },
+    "streitaxt": {
+      "name": "Streitaxt",
+      "damage_min": 4,
+      "damage_max": 10,
+      "damage_avg": 7,
+      "accuracy": 0.75
+    },
+    "kampfstab": {
+      "name": "Kampfstab",
+      "damage_min": 1,
+      "damage_max": 6,
+      "damage_avg": 3,
+      "accuracy": 0.85
+    },
+    "streitkolben": {
+      "name": "Streitkolben",
+      "damage_min": 3,
+      "damage_max": 8,
+      "damage_avg": 5,
+      "accuracy": 0.8
+    },
+    "armbrust": {
+      "name": "Armbrust",
+      "damage_min": 3,
+      "damage_max": 10,
+      "damage_avg": 6,
+      "accuracy": 0.8
+    },
+    "speer": {
+      "name": "Speer",
+      "damage_min": 2,
+      "damage_max": 8,
+      "damage_avg": 5,
+      "accuracy": 0.8
+    }
+  },
+  "armors": {
+    "lederrüstung": {
+      "name": "Lederrüstung",
+      "protection_min": 1,
+      "protection_max": 3,
+      "protection_avg": 2,
+      "reliability": 0.9
+    },
+    "kettenhemd": {
+      "name": "Kettenhemd",
+      "protection_min": 3,
+      "protection_max": 6,
+      "protection_avg": 4,
+      "reliability": 0.85
+    },
+    "plattenrüstung": {
+      "name": "Plattenrüstung",
+      "protection_min": 6,
+      "protection_max": 10,
+      "protection_avg": 8,
+      "reliability": 0.8
+    },
+    "schild": {
+      "name": "Schild",
+      "protection_min": 1,
+      "protection_max": 3,
+      "protection_avg": 2,
+      "reliability": 0.95
+    },
+    "magierrobe": {
+      "name": "Magierrobe",
+      "protection_min": 0,
+      "protection_max": 2,
+      "protection_avg": 1,
+      "reliability": 0.95
+    }
+  },
+  "spells": {
+    "feuerball": {
+      "name": "Feuerball",
+      "effect_type": "damage",
+      "effect_value": 20,
+      "target_type": "area",
+      "mana_cost": 15,
+      "required_level": 3,
+      "description": "Schleudert einen explodierenden Feuerball auf die Gegner."
+    },
+    "heilung": {
+      "name": "Heilung",
+      "effect_type": "heal",
+      "effect_value": 15,
+      "target_type": "single_ally",
+      "mana_cost": 10,
+      "required_level": 1,
+      "description": "Stellt Lebenspunkte eines Verbündeten wieder her."
+    },
+    "blitzschlag": {
+      "name": "Blitzschlag",
+      "effect_type": "damage",
+      "effect_value": 25,
+      "target_type": "single_enemy",
+      "mana_cost": 12,
+      "required_level": 2,
+      "description": "Ein gezielter Blitz trifft einen einzelnen Gegner."
+    },
+    "schutzschild": {
+      "name": "Schutzschild",
+      "effect_type": "buff",
+      "effect_value": 10,
+      "target_type": "self",
+      "mana_cost": 8,
+      "required_level": 1,
+      "description": "Erzeugt einen magischen Schild der Schaden absorbiert."
+    },
+    "unsichtbarkeit": {
+      "name": "Unsichtbarkeit",
+      "effect_type": "buff",
+      "effect_value": 0,
+      "target_type": "self",
+      "mana_cost": 20,
+      "required_level": 5,
+      "description": "Macht den Zauberer für kurze Zeit unsichtbar."
+    },
+    "vergiftung": {
+      "name": "Vergiftung",
+      "effect_type": "debuff",
+      "effect_value": 5,
+      "target_type": "single_enemy",
+      "mana_cost": 8,
+      "required_level": 2,
+      "description": "Vergiftet einen Gegner und richtet Schaden über Zeit an."
+    },
+    "erdbeben": {
+      "name": "Erdbeben",
+      "effect_type": "damage",
+      "effect_value": 30,
+      "target_type": "all_enemies",
+      "mana_cost": 25,
+      "required_level": 7,
+      "description": "Erschüttert den Boden und trifft alle Gegner."
+    },
+    "wiederbelebung": {
+      "name": "Wiederbelebung",
+      "effect_type": "heal",
+      "effect_value": 50,
+      "target_type": "single_ally",
+      "mana_cost": 40,
+      "required_level": 8,
+      "description": "Belebt einen gefallenen Verbündeten wieder."
+    },
+    "magisches_geschoss": {
+      "name": "Magisches Geschoss",
+      "effect_type": "damage",
+      "effect_value": 8,
+      "target_type": "single_enemy",
+      "mana_cost": 3,
+      "required_level": 1,
+      "description": "Trifft automatisch – einfacher aber zuverlässiger Angriffszauber."
+    },
+    "eissturm": {
+      "name": "Eissturm",
+      "effect_type": "damage",
+      "effect_value": 18,
+      "target_type": "area",
+      "mana_cost": 14,
+      "required_level": 4,
+      "description": "Lässt scharfe Eiskristalle auf ein Gebiet niedergehen."
+    }
+  }
+}

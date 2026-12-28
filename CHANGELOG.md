@@ -7,6 +7,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ### Neu
 - Unterkarten: Unter `Welt & Karte` lassen sich weitere Karten anlegen, zum Beispiel für ein Verlies oder eine Stadt, jeweils mit eigenen Orten und Figuren-Tokens. „Karte auf Bühne“ zeigt die gerade gewählte Karte. Spieler erhalten nur die gezeigte Unterkarte. Beim Löschen wandern die Orte auf die Weltkarte. Neue Aktionen für Agenten: `map.save` (Bild als `data:image/…;base64`), `map.delete`, `stage.showMap`.
+- `Missionen & Regeln` → `Waffen, Rüstung & Magie`: Regelwerk ergänzen, entweder die Vorlage „Generische Fantasy“ oder eine eigene JSON-Datei im Format von RPX v1. Waffen, Rüstungen, Zauber und Attribute kommen hinzu, vorhandene bleiben unverändert. Rüstungsklassen werden in Schadensabzug umgerechnet. Völker, Berufe und Würfelregeln werden nicht übernommen.
 
 ### Sicherheit
 - Der anmeldefreie Zugriff auf dem eigenen Rechner und das Sitzungs-Cookie gelten nur noch für RPX-eigene Seiten unter `localhost`, `127.0.0.1` oder `[::1]`. Wer das Regiepult unter einem anderen Namen öffnet, meldet sich mit dem GM-Token an.
