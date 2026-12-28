@@ -123,6 +123,7 @@ function buildReadOnlySessionContext(state?: SessionState): Record<string, unkno
       mood: c.needs.mood,
       mapX: c.mapX ?? 50,
       mapY: c.mapY ?? 50,
+      mapId: c.mapId ?? null,
     })),
     locations: state.locations.map((l) => ({
       id: l.id,
@@ -130,6 +131,7 @@ function buildReadOnlySessionContext(state?: SessionState): Record<string, unkno
       kind: l.kind,
       x: l.x,
       y: l.y,
+      mapId: l.mapId ?? null,
       visited: l.visited,
     })),
     missions: state.missions.map((m) => ({

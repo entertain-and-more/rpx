@@ -334,6 +334,8 @@ export function filterStateForViewer(
     state.stage.mode === 'widget'
       ? state.widgets.find((w) => w.id === state.stage.activeWidgetId) ?? state.widgets[0]
       : undefined;
+  // Other sub maps and the places on them would give away what is still ahead
+  const shownMapId = state.stage.mode === 'map' ? state.stage.activeMapId : undefined;
   const shownItem =
     state.stage.mode === 'item'
       ? state.uniqueItems.find((i) => i.id === state.stage.activeItemId) ?? state.uniqueItems[0]
@@ -361,7 +363,13 @@ export function filterStateForViewer(
     },
     // Prepared widgets and handouts stay hidden until the GM shows them
     widgets: shownWidget ? [shownWidget] : [],
-    locations: state.locations.map((l) => ({ ...l, handouts: [], triggers: {} })),
+    world: {
+      ...state.world,
+      subMaps: state.world.subMaps?.filter((m) => m.id === shownMapId),
+    },
+    locations: state.locations
+      .filter((l) => !l.mapId || l.mapId === shownMapId || l.id === state.stage.activeLocationId)
+      .map((l) => ({ ...l, handouts: [], triggers: {} })),
     typicalItems: [],
     uniqueItems: state.uniqueItems.filter(
       (item) =>
@@ -555,7 +563,62 @@ export function applyStateAction(
     case 'world.update':
       return {
         ...base,
-        world: { ...base.world, ...action.patch },
+        // Sub maps change through map.save and map.delete, which keep places and tokens in step
+        world: { ...base.world, ...action.patch, subMaps: base.world.subMaps },
+      };
+
+    case 'map.save': {
+      const map = {
+        id: String(action.map?.id ?? '').trim(),
+        name: String(action.map?.name ?? '').trim().slice(0, 80),
+        image: String(action.map?.image ?? ''),
+      };
+      if (!map.id || !map.name || !map.image) return base;
+      const subMaps = base.world.subMaps ?? [];
+      return {
+        ...base,
+        world: {
+          ...base.world,
+          subMaps: subMaps.some((m) => m.id === map.id)
+            ? subMaps.map((m) => (m.id === map.id ? map : m))
+            : [...subMaps, map],
+        },
+      };
+    }
+
+    case 'map.delete':
+      if (!base.world.subMaps?.some((m) => m.id === action.mapId)) return base;
+      return {
+        ...base,
+        world: {
+          ...base.world,
+          subMaps: base.world.subMaps.filter((m) => m.id !== action.mapId),
+        },
+        // Places move to the world map so that no handout or trigger is lost
+        locations: base.locations.map((l) =>
+          l.mapId === action.mapId ? { ...l, mapId: undefined } : l
+        ),
+        characters: base.characters.map((c) =>
+          c.mapId === action.mapId
+            ? { ...c, mapId: undefined, mapX: undefined, mapY: undefined }
+            : c
+        ),
+        stage:
+          base.stage.activeMapId === action.mapId
+            ? { ...base.stage, activeMapId: undefined }
+            : base.stage,
+      };
+
+    case 'stage.showMap':
+      return {
+        ...base,
+        stage: {
+          ...base.stage,
+          mode: 'map',
+          activeMapId: base.world.subMaps?.some((m) => m.id === action.mapId)
+            ? action.mapId
+            : undefined,
+        },
       };
 
     case 'stage.setMode':
@@ -684,6 +747,7 @@ export function applyStateAction(
           ...base.stage,
           mode: 'scene',
           activeLocationId: loc.id,
+          activeMapId: loc.mapId,
           viewLevel: actualView,
           activeImageSrc: actualView === 'interior' ? loc.interiorImage : loc.exteriorImage,
           activeImageTitle: loc.name,
@@ -697,7 +761,9 @@ export function applyStateAction(
     case 'location.leave': {
       const loc = base.locations.find((l) => l.id === action.locationId);
       if (!loc) return base;
-      let chat = appendSystemChat(base.chat, `Gruppe verlässt „${loc.name}“ zurück zur Weltkarte.`);
+      let chat = appendSystemChat(base.chat, `Gruppe verlässt „${loc.name}“ zurück zur ${
+        base.world.subMaps?.find((m) => m.id === loc.mapId)?.name ?? 'Weltkarte'
+      }.`);
       if (!loc.leftOnce && loc.triggers.firstLeave?.chatText) {
         chat = appendSystemChat(chat, `[Trigger · Erstes Verlassen] ${loc.triggers.firstLeave.chatText}`);
       }
@@ -714,6 +780,7 @@ export function applyStateAction(
         stage: {
           ...base.stage,
           mode: 'map',
+          activeMapId: loc.mapId,
           viewLevel: 'exterior',
           transitionNonce: base.stage.transitionNonce + 1,
         },
@@ -772,7 +839,15 @@ export function applyStateAction(
         ...base,
         characters: base.characters.map((c) =>
           c.id === action.characterId
-            ? { ...c, mapX: Math.max(2, Math.min(98, action.x)), mapY: Math.max(2, Math.min(98, action.y)) }
+            ? {
+                ...c,
+                mapX: Math.max(2, Math.min(98, action.x)),
+                mapY: Math.max(2, Math.min(98, action.y)),
+                mapId:
+                  action.mapId === undefined
+                    ? c.mapId
+                    : base.world.subMaps?.find((m) => m.id === action.mapId)?.id,
+              }
             : c
         ),
       };

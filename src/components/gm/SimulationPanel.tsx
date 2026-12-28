@@ -45,7 +45,7 @@ export function SimulationPanel({ state, dispatch }: SimulationPanelProps) {
   const fromLoc = state.locations.find((l) => l.id === fromLocId);
   const toLoc = state.locations.find((l) => l.id === toLocId);
   const autoDistanceKm =
-    fromLoc && toLoc && fromLoc.id !== toLoc.id
+    fromLoc && toLoc && fromLoc.id !== toLoc.id && !fromLoc.mapId && !toLoc.mapId
       ? calculateMapDistanceKm(fromLoc, toLoc, state.rules.mapScaleKmPerCm)
       : state.rules.mapScaleKmPerCm * 3;
   const effectiveDistanceKm = customKm.trim() ? Math.max(0.5, Number(customKm) || autoDistanceKm) : autoDistanceKm;

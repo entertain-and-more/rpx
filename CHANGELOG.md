@@ -5,6 +5,9 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased - v2]
 
+### Neu
+- Unterkarten: Unter `Welt & Karte` lassen sich weitere Karten anlegen, zum Beispiel für ein Verlies oder eine Stadt, jeweils mit eigenen Orten und Figuren-Tokens. „Karte auf Bühne“ zeigt die gerade gewählte Karte. Spieler erhalten nur die gezeigte Unterkarte. Beim Löschen wandern die Orte auf die Weltkarte. Neue Aktionen für Agenten: `map.save`, `map.delete`, `stage.showMap`.
+
 ### Sicherheit
 - Der anmeldefreie Zugriff auf dem eigenen Rechner und das Sitzungs-Cookie gelten nur noch für RPX-eigene Seiten unter `localhost`, `127.0.0.1` oder `[::1]`. Wer das Regiepult unter einem anderen Namen öffnet, meldet sich mit dem GM-Token an.
 - Bühne, Smartphone-Ansicht und nicht angemeldete Clients erhalten keine Tischmitschrift, Handlungsnotizen, Schnappschüsse, KI-Anweisungen, Handouts, Orts-Auslöser, vorbereiteten Widgets, nicht gezeigten Gegenstände und privaten Dossierfelder mehr. Das Inventar von Spielfiguren ohne PIN bleibt sichtbar, mit PIN sieht es nur, wer ihn eingegeben hat. Das gilt auch für `/api/v1/context`, `/llms.txt` und `/SKILL.md`. **Agenten auf einem anderen Rechner brauchen für die Mitschrift jetzt das GM-Token.**

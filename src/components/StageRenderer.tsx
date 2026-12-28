@@ -20,6 +20,7 @@ export function StageRenderer({
   const activeWidget = widgets.find((w) => w.id === stage.activeWidgetId) ?? widgets[0];
   const activeItem = uniqueItems.find((i) => i.id === stage.activeItemId) ?? uniqueItems[0];
   const activePoll = polls.find((p) => p.active);
+  const activeSubMap = state.world.subMaps?.find((m) => m.id === stage.activeMapId);
 
   const [blackout, setBlackout] = useState(false);
 
@@ -132,15 +133,15 @@ export function StageRenderer({
       {stage.mode === 'map' && (
         <div className="relative h-full w-full">
           <img
-            src={state.world.mapImage}
-            alt={`Weltkarte ${state.world.name}`}
+            src={activeSubMap?.image ?? state.world.mapImage}
+            alt={activeSubMap ? `Karte ${activeSubMap.name}` : `Weltkarte ${state.world.name}`}
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover"
           />
           <div className="pointer-events-none absolute inset-0 bg-black/15" />
 
           {/* Location Pins */}
-          {locations.map((loc) => {
+          {locations.filter((loc) => (loc.mapId || undefined) === activeSubMap?.id).map((loc) => {
             const isCurrent = loc.id === stage.activeLocationId;
             return (
               <button
@@ -168,7 +169,13 @@ export function StageRenderer({
 
           {/* Character Tokens on Map */}
           {characters
-            .filter((c) => c.active && typeof c.mapX === 'number' && typeof c.mapY === 'number')
+            .filter(
+              (c) =>
+                c.active &&
+                (c.mapId || undefined) === activeSubMap?.id &&
+                typeof c.mapX === 'number' &&
+                typeof c.mapY === 'number'
+            )
             .map((char) => (
               <div
                 key={char.id}
@@ -192,11 +199,15 @@ export function StageRenderer({
           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
             <div className="flex items-center justify-between text-xs text-white/85">
               <span className="font-display font-semibold">
-                Weltkarte · {state.world.name} ({state.world.subtitle})
+                {activeSubMap
+                  ? `${activeSubMap.name} · ${state.world.name}`
+                  : `Weltkarte · ${state.world.name} (${state.world.subtitle})`}
               </span>
-              <span className="font-mono-tabular">
-                Maßstab 1 cm = {state.rules.mapScaleKmPerCm} km
-              </span>
+              {!activeSubMap && (
+                <span className="font-mono-tabular">
+                  Maßstab 1 cm = {state.rules.mapScaleKmPerCm} km
+                </span>
+              )}
             </div>
           </div>
         </div>

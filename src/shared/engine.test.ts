@@ -453,3 +453,44 @@ test('filterStateForViewer authorizes whispers strictly by unique characterId ev
   assert.equal(aldric2Chat.includes('Unaufgeloeste Nachricht ohne ID'), false);
 });
 
+test('sub maps keep places and tokens in step and stay hidden from players until shown', () => {
+  let state = createSeedState();
+  const act = (action: Parameters<typeof applyStateAction>[1]) => {
+    state = applyStateAction(state, action);
+  };
+  const place = { ...state.locations[0], id: 'loc_crypt', name: 'Krypta', mapId: 'map_crypt' };
+  act({ type: 'map.save', map: { id: 'map_crypt', name: 'Verlies', image: 'data:image/png;base64,AA==' } });
+  act({ type: 'location.add', location: place });
+  act({ type: 'character.moveOnMap', characterId: 'char_karin', x: 40, y: 40, mapId: 'map_crypt' });
+  const karin = () => state.characters.find((c) => c.id === 'char_karin')!;
+  assert.equal(karin().mapId, 'map_crypt');
+
+  const publicView = () => filterStateForViewer(state, { role: 'stage' });
+  act({ type: 'stage.showMap' });
+  assert.deepEqual(publicView().world.subMaps, []);
+  assert.ok(!publicView().locations.some((l) => l.id === 'loc_crypt'));
+
+  act({ type: 'stage.showMap', mapId: 'map_crypt' });
+  assert.equal(publicView().world.subMaps?.length, 1);
+  assert.ok(publicView().locations.some((l) => l.id === 'loc_crypt'));
+
+  // Leaving a place leads back to the map it lies on
+  act({ type: 'stage.showMap' });
+  act({ type: 'location.enter', locationId: 'loc_crypt', targetView: 'exterior' });
+  assert.ok(publicView().locations.some((l) => l.id === 'loc_crypt'), 'the current place is public');
+  act({ type: 'location.leave', locationId: 'loc_crypt' });
+  assert.equal(state.stage.activeMapId, 'map_crypt');
+
+  // A plain move keeps the map, an unknown map falls back to the world map
+  act({ type: 'character.moveOnMap', characterId: 'char_karin', x: 41, y: 40 });
+  assert.equal(karin().mapId, 'map_crypt');
+  act({ type: 'world.update', patch: { name: 'Neu', subMaps: [] } });
+  assert.equal(state.world.subMaps?.length, 1);
+
+  act({ type: 'map.delete', mapId: 'map_crypt' });
+  assert.equal(state.stage.activeMapId, undefined);
+  assert.equal(state.locations.find((l) => l.id === 'loc_crypt')!.mapId, undefined);
+  assert.equal(karin().mapX, undefined);
+  act({ type: 'character.moveOnMap', characterId: 'char_karin', x: 41, y: 40, mapId: 'map_crypt' });
+  assert.equal(karin().mapId, undefined);
+});

@@ -56,12 +56,20 @@ export interface LocationHandout {
   widgetId?: string;
 }
 
+/** An additional map, e.g. a dungeon or a town. The world map itself is `world.mapImage`. */
+export interface SubMap {
+  id: string;
+  name: string;
+  image: string;
+}
+
 export interface MapLocation {
   id: string;
   name: string;
   kind: 'town' | 'tavern' | 'ruin' | 'forest' | 'harbor' | 'dungeon' | 'landmark';
   x: number; // 0..100 percent on map
   y: number; // 0..100 percent on map
+  mapId?: string; // sub map; missing = world map
   summary: string;
   exteriorImage?: string;
   interiorImage?: string;
@@ -118,6 +126,7 @@ export interface Character {
   customStats: Record<string, string | number>;
   mapX?: number;
   mapY?: number;
+  mapId?: string; // sub map; missing = world map
   hasPin?: boolean;
 }
 
@@ -375,6 +384,7 @@ export interface StageState {
   activeAmbientId?: string;
   lastDiceRoll?: DiceRollResult;
   activeSubtitle?: { speaker: string; text: string; timestamp: string };
+  activeMapId?: string; // sub map shown in map mode; missing = world map
   transitionNonce: number;
 }
 
@@ -398,6 +408,7 @@ export interface WorldInfo {
   genreTags: string[];
   placeTags: string[];
   mapImage: string;
+  subMaps?: SubMap[];
   inGameTime: string; // e.g. "Tag 3, 21:15"
 }
 
@@ -441,6 +452,9 @@ export type StateAction =
   | { type: 'world.setTheme'; theme: GenreTheme }
   | { type: 'world.update'; patch: Partial<WorldInfo> }
   | { type: 'stage.setMode'; mode: StageMode }
+  | { type: 'stage.showMap'; mapId?: string }
+  | { type: 'map.save'; map: SubMap }
+  | { type: 'map.delete'; mapId: string }
   | { type: 'stage.setDayPhase'; dayPhase: DayPhase }
   | { type: 'stage.setLightEffect'; lightEffect: LightEffectType }
   | { type: 'stage.showImage'; src: string; title: string }
@@ -455,7 +469,7 @@ export type StateAction =
   | { type: 'character.patch'; characterId: string; patch?: Partial<Character>; needsPatch?: Partial<CharacterNeeds>; dossierPatch?: Partial<CharacterDossier> }
   | { type: 'character.add'; character: Character }
   | { type: 'character.delete'; characterId: string }
-  | { type: 'character.moveOnMap'; characterId: string; x: number; y: number }
+  | { type: 'character.moveOnMap'; characterId: string; x: number; y: number; mapId?: string | null }
   | { type: 'item.transferUnique'; itemId: string; ownerType: 'location' | 'character'; ownerId: string }
   | { type: 'item.addUnique'; item: UniqueItem }
   | { type: 'item.spawnTypical'; entry: TypicalItemEntry }
