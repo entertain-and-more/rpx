@@ -4,6 +4,7 @@ import type { Character, CharacterCategory, ControllerType, SessionState, StateA
 import { countUnanalyzedTranscript, createId } from '../../shared/engine';
 import { audioEngine } from '../../utils/audioEngine';
 import { fetchJson } from '../../utils/api';
+import { t, msg, locale } from '../../i18n';
 
 interface CharactersTabProps {
   state: SessionState;
@@ -12,11 +13,11 @@ interface CharactersTabProps {
 }
 
 const CONTROLLER_LABELS: Record<ControllerType, string> = {
-  human: 'Mensch',
-  'gm-ai': 'Spielleiter-KI',
-  'solo-ai-1': 'Einzelrollen-KI 1',
-  'solo-ai-2': 'Einzelrollen-KI 2',
-  external: 'Externer Agent',
+  human: msg('Mensch'),
+  'gm-ai': msg('Spielleiter-KI'),
+  'solo-ai-1': msg('Einzelrollen-KI 1'),
+  'solo-ai-2': msg('Einzelrollen-KI 2'),
+  external: msg('Externer Agent'),
 };
 
 export function CharactersTab({ state, dispatch, aiOffline = false }: CharactersTabProps) {
@@ -50,15 +51,15 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
           body: JSON.stringify({ pin: pinValue }),
         }
       );
-      if (!res.ok) throw new Error(res.error || 'PIN konnte nicht aktualisiert werden.');
+      if (!res.ok) throw new Error(res.error || t('PIN konnte nicht aktualisiert werden.'));
       setPinDraft('');
       setPinNotice(
         res.data?.hasPin
-          ? 'Spieler-PIN sicher gespeichert (Smartphones müssen nun entsperren).'
-          : 'Spieler-PIN entfernt (Charakter wieder frei wählbar).'
+          ? t('Spieler-PIN sicher gespeichert (Smartphones müssen nun entsperren).')
+          : t('Spieler-PIN entfernt (Charakter wieder frei wählbar).')
       );
     } catch (err) {
-      setPinNotice(err instanceof Error ? err.message : 'Fehler beim Speichern des PINs.');
+      setPinNotice(err instanceof Error ? err.message : t('Fehler beim Speichern des PINs.'));
     } finally {
       setPinBusy(false);
     }
@@ -111,10 +112,10 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
       const res = await fetchJson<{ summary?: string; error?: string }>('/api/v1/ai/biograph', {
         method: 'POST',
       });
-      if (!res.ok) throw new Error(res.error || 'Chronist-Fehler');
-      setBioMessage(res.data?.summary || 'Chronist aktualisiert.');
+      if (!res.ok) throw new Error(res.error || t('Chronist-Fehler'));
+      setBioMessage(res.data?.summary || t('Chronist aktualisiert.'));
     } catch (err) {
-      setBioMessage(err instanceof Error ? err.message : 'Fehler bei Chronist-Analyse');
+      setBioMessage(err instanceof Error ? err.message : t('Fehler bei Chronist-Analyse'));
     } finally {
       setBioBusy(false);
     }
@@ -132,7 +133,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
       if (res.ok && res.data?.audioBase64) {
         audioEngine.playBase64Wav(res.data.audioBase64, state.agents.ttsVolume);
       } else {
-        setBioMessage(res.error || 'Sprachausgabe nicht verfügbar.');
+        setBioMessage(res.error || t('Sprachausgabe nicht verfügbar.'));
       }
     } finally {
       setTtsBusy(false);
@@ -144,24 +145,24 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
       {/* LEFT: Roster & Album Filter */}
       <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 xl:col-span-3 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-semibold text-[var(--fg)]">Charakteralbum</h2>
+          <h2 className="font-display text-base font-semibold text-[var(--fg)]">{t('Charakteralbum')}</h2>
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}
             className="flex items-center gap-1 rounded bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-fg)] whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
-            Figur
+            {t('Figur')}
           </button>
         </div>
 
         <div className="flex flex-wrap gap-1 rounded border border-[var(--border)] bg-[var(--bg)] p-0.5">
           {(
             [
-              ['all', 'Alle'],
-              ['pc', 'Spieler'],
-              ['main-npc', 'Haupt-NSC'],
-              ['side-npc', 'Nebenrollen'],
+              ['all', msg('Alle')],
+              ['pc', msg('Spieler')],
+              ['main-npc', msg('Haupt-NSC')],
+              ['side-npc', msg('Nebenrollen')],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -174,7 +175,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                   : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
               }`}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -186,32 +187,32 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
               required
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="Charaktername"
+              placeholder={t('Charaktername')}
               className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
             />
             <input
               type="text"
               value={newPlayer}
               onChange={(e) => setNewPlayer(e.target.value)}
-              placeholder="Spielername (optional)"
+              placeholder={t('Spielername (optional)')}
               className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
             />
             <div className="grid grid-cols-2 gap-1.5">
               <select
-                aria-label="Kategorie"
+                aria-label={t('Kategorie')}
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as CharacterCategory)}
                 className="rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--fg)]"
               >
-                <option value="pc">Spieler (SC)</option>
-                <option value="main-npc">Haupt-NSC</option>
-                <option value="side-npc">Nebenrolle</option>
+                <option value="pc">{t('Spieler (SC)')}</option>
+                <option value="main-npc">{t('Haupt-NSC')}</option>
+                <option value="side-npc">{t('Nebenrolle')}</option>
               </select>
               <input
                 type="text"
                 value={newProfession}
                 onChange={(e) => setNewProfession(e.target.value)}
-                placeholder="Beruf / Klasse"
+                placeholder={t('Beruf / Klasse')}
                 className="rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--fg)]"
               />
             </div>
@@ -219,7 +220,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
               type="submit"
               className="w-full rounded bg-[var(--accent)] py-1.5 text-xs font-semibold text-[var(--accent-fg)]"
             >
-              Anlegen
+              {t('Anlegen')}
             </button>
           </form>
         )}
@@ -258,7 +259,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                   </span>
                 </div>
                 <div className="truncate text-[11px] text-[var(--fg-muted)]">
-                  {CONTROLLER_LABELS[c.controller]} · {c.active ? 'Aktiv' : 'Inaktiv'}
+                  {t(CONTROLLER_LABELS[c.controller])} · {c.active ? t('Aktiv') : t('Inaktiv')}
                 </div>
               </div>
             </button>
@@ -291,7 +292,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                     {selected.name}
                   </h3>
                   <div className="text-xs text-[var(--fg-muted)]">
-                    {selected.dossier.species} · {selected.dossier.profession} · Alter {selected.dossier.age}
+                    {t('{species} · {profession} · Alter {age}', { species: selected.dossier.species, profession: selected.dossier.profession, age: selected.dossier.age })}
                   </div>
                 </div>
               </div>
@@ -310,11 +311,11 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                     }
                     className="accent-[var(--accent)]"
                   />
-                  Aktiv
+                  {t('Aktiv')}
                 </label>
                 <button
                   type="button"
-                  aria-label={`Figur ${selected.name} löschen`}
+                  aria-label={t('Figur {name} löschen', { name: selected.name })}
                   onClick={() => dispatch({ type: 'character.delete', characterId: selected.id })}
                   className="rounded p-1 text-[var(--fg-subtle)] hover:text-red-400"
                 >
@@ -326,7 +327,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
             {/* Controller & Voice Assignment */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs text-[var(--fg-muted)]">Steuerung</label>
+                <label className="mb-1 block text-xs text-[var(--fg-muted)]">{t('Steuerung')}</label>
                 <select
                   value={selected.controller}
                   onChange={(e) =>
@@ -340,13 +341,13 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                 >
                   {Object.entries(CONTROLLER_LABELS).map(([k, lbl]) => (
                     <option key={k} value={k}>
-                      {lbl}
+                      {t(lbl)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-[var(--fg-muted)]">KI-Stimme (direkte Rede)</label>
+                <label className="mb-1 block text-xs text-[var(--fg-muted)]">{t('KI-Stimme (direkte Rede)')}</label>
                 <div className="flex items-center gap-1.5">
                   <select
                     value={selected.voiceName ?? 'Charon'}
@@ -362,17 +363,17 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                     }
                     className="flex-1 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1.5 text-xs text-[var(--fg)]"
                   >
-                    <option value="Charon">Charon (Tief)</option>
-                    <option value="Kore">Kore (Klar)</option>
-                    <option value="Puck">Puck (Lebhaft)</option>
-                    <option value="Fenrir">Fenrir (Rau)</option>
-                    <option value="Zephyr">Zephyr (Sanft)</option>
+                    <option value="Charon">{t('Charon (Tief)')}</option>
+                    <option value="Kore">{t('Kore (Klar)')}</option>
+                    <option value="Puck">{t('Puck (Lebhaft)')}</option>
+                    <option value="Fenrir">{t('Fenrir (Rau)')}</option>
+                    <option value="Zephyr">{t('Zephyr (Sanft)')}</option>
                   </select>
                   <button
                     type="button"
                     disabled={ttsBusy}
                     onClick={() => handleTestVoice(selected)}
-                    aria-label="Stimme testen"
+                    aria-label={t('Stimme testen')}
                     className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--accent)] hover:border-[var(--accent)] disabled:opacity-50"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
@@ -390,24 +391,24 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                   ) : (
                     <LockOpen className="h-3.5 w-3.5 text-[var(--fg-muted)]" />
                   )}
-                  Smartphone-Zugang (/play)
+                  {t('Smartphone-Zugang (/play)')}
                 </span>
                 <span
                   className={`font-medium ${
                     selected.hasPin ? 'text-[var(--accent)]' : 'text-[var(--fg-muted)]'
                   }`}
                 >
-                  {selected.hasPin ? 'PIN-Schutz aktiv' : 'Freie Auswahl (kein PIN)'}
+                  {selected.hasPin ? t('PIN-Schutz aktiv') : t('Freie Auswahl (kein PIN)')}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="password"
                   inputMode="numeric"
-                  aria-label="Spieler-PIN festlegen"
+                  aria-label={t('Spieler-PIN festlegen')}
                   value={pinDraft}
                   onChange={(e) => setPinDraft(e.target.value)}
-                  placeholder="Neuer PIN (4–16 Zeichen)"
+                  placeholder={t('Neuer PIN (4–16 Zeichen)')}
                   className="min-w-[160px] flex-1 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
                 />
                 <button
@@ -416,7 +417,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                   onClick={() => handleSaveCharacterPin(selected.id, pinDraft.trim())}
                   className="rounded bg-[var(--accent)] px-3 py-1.5 font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-45"
                 >
-                  PIN setzen
+                  {t('PIN setzen')}
                 </button>
                 {selected.hasPin && (
                   <button
@@ -425,11 +426,11 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                     onClick={() => handleSaveCharacterPin(selected.id, '')}
                     className="rounded border border-[var(--border-strong)] px-2.5 py-1.5 text-[var(--fg-muted)] hover:border-red-400 hover:text-red-300"
                   >
-                    Entfernen
+                    {t('Entfernen')}
                   </button>
                 )}
               </div>
-              {pinNotice && <div className="text-[11px] text-[var(--accent)]">{pinNotice}</div>}
+              {pinNotice && <div className="text-[11px] text-[var(--accent)]">{t(pinNotice)}</div>}
             </div>
 
             {/* Vital Needs Sliders */}
@@ -458,7 +459,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
               </div>
               <div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--fg-muted)]">Energie</span>
+                  <span className="text-[var(--fg-muted)]">{t('Energie')}</span>
                   <span className="font-mono-tabular font-semibold text-[var(--fg)]">
                     {selected.needs.energy}%
                   </span>
@@ -479,7 +480,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                 />
               </div>
               <div>
-                <label className="text-[var(--fg-muted)]">Aktuelle Stimmung</label>
+                <label className="text-[var(--fg-muted)]">{t('Aktuelle Stimmung')}</label>
                 <input
                   type="text"
                   value={selected.needs.mood}
@@ -494,7 +495,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                 />
               </div>
               <div>
-                <label className="text-[var(--fg-muted)]">Status / Aufenthaltsort</label>
+                <label className="text-[var(--fg-muted)]">{t('Status / Aufenthaltsort')}</label>
                 <input
                   type="text"
                   value={selected.dossier.statusNote}
@@ -513,17 +514,17 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
             {/* Progressive Dossier Details */}
             <div className="space-y-2.5 text-xs">
               <div>
-                <span className="font-semibold text-[var(--fg)]">Motivation & Ziele: </span>
-                <span className="text-[var(--fg-muted)]">{selected.dossier.motivations || 'Noch nicht enthüllt'}</span>
+                <span className="font-semibold text-[var(--fg)]">{t('Motivation & Ziele:')} </span>
+                <span className="text-[var(--fg-muted)]">{selected.dossier.motivations || t('Noch nicht enthüllt')}</span>
               </div>
               <div>
-                <span className="font-semibold text-[var(--fg)]">Fähigkeiten: </span>
+                <span className="font-semibold text-[var(--fg)]">{t('Fähigkeiten:')} </span>
                 <span className="text-[var(--fg-muted)]">
-                  {selected.dossier.abilities.join(' · ') || 'Keine verzeichnet'}
+                  {selected.dossier.abilities.join(' · ') || t('Keine verzeichnet')}
                 </span>
               </div>
               <div>
-                <span className="font-semibold text-[var(--fg)]">Stärken / Schwächen: </span>
+                <span className="font-semibold text-[var(--fg)]">{t('Stärken / Schwächen:')} </span>
                 <span className="text-[var(--fg-muted)]">
                   {selected.dossier.strengths.join(', ') || '—'} / {selected.dossier.weaknesses.join(', ') || '—'}
                 </span>
@@ -533,14 +534,14 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
             {/* Discovered Facts (Progressive Discovery) */}
             <div className="border-t border-[var(--border)] pt-3">
               <div className="mb-1.5 text-xs font-semibold text-[var(--fg)]">
-                Im Spielverlauf entdeckte Fakten (Biograph)
+                {t('Im Spielverlauf entdeckte Fakten (Biograph)')}
               </div>
               <ul className="space-y-1 text-xs text-[var(--fg-muted)]">
                 {selected.dossier.discoveredFacts.map((f, idx) => (
                   <li key={idx}>· {f}</li>
                 ))}
                 {selected.dossier.discoveredFacts.length === 0 && (
-                  <li className="text-[var(--fg-subtle)]">Noch keine neuen Entdeckungen eingetragen.</li>
+                  <li className="text-[var(--fg-subtle)]">{t('Noch keine neuen Entdeckungen eingetragen.')}</li>
                 )}
               </ul>
               <div className="mt-2 flex gap-1.5">
@@ -548,7 +549,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                   type="text"
                   value={newFact}
                   onChange={(e) => setNewFact(e.target.value)}
-                  placeholder="Neuen entdeckten Fakt ergänzen..."
+                  placeholder={t('Neuen entdeckten Fakt ergänzen...')}
                   className="flex-1 rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs text-[var(--fg)]"
                 />
                 <button
@@ -566,13 +567,13 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
                   }}
                   className="rounded border border-[var(--border-strong)] px-2.5 py-1 text-xs font-medium text-[var(--fg)]"
                 >
-                  Merken
+                  {t('Merken')}
                 </button>
               </div>
             </div>
           </div>
         ) : (
-          <p className="text-sm text-[var(--fg-muted)]">Keine Figur ausgewählt.</p>
+          <p className="text-sm text-[var(--fg-muted)]">{t('Keine Figur ausgewählt.')}</p>
         )}
       </section>
 
@@ -582,7 +583,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-[var(--accent)]" />
             <h3 className="font-display text-base font-semibold text-[var(--fg)]">
-              Chronist & Biograph · Verlauf
+              {t('Chronist & Biograph · Verlauf')}
             </h3>
           </div>
           <button
@@ -592,34 +593,34 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
             className="flex items-center gap-1 rounded bg-[var(--accent)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50 whitespace-nowrap"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {bioBusy ? 'Analysiert...' : 'Jetzt auswerten'}
+            {bioBusy ? t('Analysiert...') : t('Jetzt auswerten')}
           </button>
         </div>
 
         <p className="text-xs leading-relaxed text-[var(--fg-muted)]">
-          Der Chronist liest Chat-Ereignisse und das Live-Transkript aus dem Dauerzuhörmodus mit, fasst Meilensteine zusammen und ergänzt neu enthüllte Charakter-Fakten im Album.
+          {t('Der Chronist liest Chat-Ereignisse und das Live-Transkript aus dem Dauerzuhörmodus mit, fasst Meilensteine zusammen und ergänzt neu enthüllte Charakter-Fakten im Album.')}
         </p>
 
         {aiOffline && (
           <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-            Offline-Modus: Manuelle Fakten und manuelle Dossier-Pflege funktionieren direkt lokal. Für die automatische Chronist-Analyse nutze GEMINI_API_KEY oder den Copy-Paste-Prompt unter „KI &amp; Schnittstelle“.
+            {t('Offline-Modus: Manuelle Fakten und manuelle Dossier-Pflege funktionieren direkt lokal. Für die automatische Chronist-Analyse nutze GEMINI_API_KEY oder den Copy-Paste-Prompt unter „KI & Schnittstelle“.')}
           </div>
         )}
 
         {(state.transcript?.length ?? 0) > 0 && (
           <div className="flex items-center justify-between rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs">
             <span className="text-[var(--fg-muted)]">
-              Tisch-Transkript: <strong className="text-[var(--fg)]">{state.transcript.length}</strong> Einträge
+              {t('Tisch-Transkript:')} <strong className="text-[var(--fg)]">{state.transcript.length}</strong> {t('Einträge')}
             </span>
             <span className="font-mono-tabular text-[11px] text-[var(--accent)]">
-              {countUnanalyzedTranscript(state.transcript)} neu für Chronist
+              {t('{n} neu für Chronist', { n: countUnanalyzedTranscript(state.transcript) })}
             </span>
           </div>
         )}
 
         {bioMessage && (
           <div className="rounded border border-[var(--accent)] bg-[var(--accent-soft)] p-2.5 text-xs text-[var(--fg)]">
-            {bioMessage}
+            {t(bioMessage)}
           </div>
         )}
 
@@ -629,7 +630,7 @@ export function CharactersTab({ state, dispatch, aiOffline = false }: Characters
               <div className="flex items-center justify-between text-[11px] text-[var(--fg-subtle)]">
                 <span className="capitalize">{ev.category}</span>
                 <span className="font-mono-tabular">
-                  {new Date(ev.timestamp).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
+                  {new Date(ev.timestamp).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
               <div className="mt-0.5 text-sm font-semibold text-[var(--fg)]">{ev.title}</div>

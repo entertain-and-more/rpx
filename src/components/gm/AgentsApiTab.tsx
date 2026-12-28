@@ -21,6 +21,7 @@ import {
 import type { AgentConfig, GmStyle, InterjectionMode, SessionState, StateAction } from '../../shared/types';
 import { buildDeltaContext } from '../../shared/engine';
 import { clearGmToken, fetchJson, type GmStatusInfo } from '../../utils/api';
+import { t, msg, tx } from '../../i18n';
 
 interface AgentsApiTabProps {
   state: SessionState;
@@ -141,7 +142,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
       body: JSON.stringify({ content: fileContent }),
     });
     if (res.ok) {
-      setFileNotice(`Datei „${targetName}“ gespeichert.`);
+      setFileNotice(t('Datei „{name}“ gespeichert.', { name: targetName }));
       const listRes = await fetchJson<{ files?: Array<{ name: string; size: number; updatedAt: string }> }>(
         '/api/v1/workspace/files'
       );
@@ -149,7 +150,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
       setSelectedFile(targetName);
       setNewFileName('');
     } else {
-      setFileNotice(res.error || 'Speichern fehlgeschlagen.');
+      setFileNotice(res.error || t('Speichern fehlgeschlagen.'));
     }
   }
 
@@ -160,7 +161,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
   }
 
   async function sendManualPrompt(agent: 'gm' | 'world' | 'npc', label: string, promptText: string) {
-    setPromptFeedback(`Sende System-Impuls an ${label}...`);
+    setPromptFeedback(t('Sende System-Impuls an {label}...', { label: t(label) }));
     try {
       const res = await fetchJson('/api/v1/ai/turn', {
         method: 'POST',
@@ -170,10 +171,10 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
           instruction: `Bestätige kurz deine aktive Rolle gemäß deiner Systemanweisung: ${promptText.slice(0, 240)}`,
         }),
       });
-      if (!res.ok) throw new Error(res.error || 'Senden fehlgeschlagen');
-      setPromptFeedback(`${label} antwortete im Hauptchat.`);
+      if (!res.ok) throw new Error(res.error || t('Senden fehlgeschlagen'));
+      setPromptFeedback(t('{label} antwortete im Hauptchat.', { label: t(label) }));
     } catch (err) {
-      setPromptFeedback(err instanceof Error ? err.message : 'Fehler beim Senden');
+      setPromptFeedback(err instanceof Error ? err.message : t('Fehler beim Senden'));
     }
   }
 
@@ -186,23 +187,23 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
             <div className="flex items-center gap-2">
               <Bot className="h-4 w-4 text-[var(--accent)]" />
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                Hybrid-Spielleiter & Agenten-Steuerung
+                {t('Hybrid-Spielleiter & Agenten-Steuerung')}
               </h2>
             </div>
             <span className="font-mono-tabular text-xs text-emerald-400">
-              Token-Ersparnis ~{delta.savedPercent}% ({delta.estimatedTokens} statt {delta.fullHistoryTokens} Tokens)
+              {t('Token-Ersparnis ~{percent}% ({used} statt {full} Tokens)', { percent: delta.savedPercent, used: delta.estimatedTokens, full: delta.fullHistoryTokens })}
             </span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
             <div>
-              <div className="mb-1.5 font-medium text-[var(--fg-muted)]">Spielleiter-Modus</div>
+              <div className="mb-1.5 font-medium text-[var(--fg-muted)]">{t('Spielleiter-Modus')}</div>
               <div className="grid grid-cols-3 gap-1 rounded border border-[var(--border)] bg-[var(--bg)] p-0.5">
                 {(
                   [
-                    ['human', 'Mensch'],
-                    ['ai', 'Gemini-KI'],
-                    ['external', 'Extern'],
+                    ['human', msg('Mensch')],
+                    ['ai', msg('Gemini-KI')],
+                    ['external', msg('Extern')],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -215,23 +216,25 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                         : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
                     }`}
                   >
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
               <p className="mt-1.5 text-[11px] text-[var(--fg-muted)]">
-                Im Mensch-Modus schaltet die KI automatisch auf das <strong>Interaktions-Modul</strong> um und spielt nur noch Nebenrollen.
+                {tx('Im Mensch-Modus schaltet die KI automatisch auf das {module} um und spielt nur noch Nebenrollen.', {
+                  module: <strong>{t('Interaktions-Modul')}</strong>,
+                })}
               </p>
             </div>
 
             <div>
-              <div className="mb-1.5 font-medium text-[var(--fg-muted)]">Spielleiter-KI Verhalten</div>
+              <div className="mb-1.5 font-medium text-[var(--fg-muted)]">{t('Spielleiter-KI Verhalten')}</div>
               <div className="grid grid-cols-3 gap-1 rounded border border-[var(--border)] bg-[var(--bg)] p-0.5">
                 {(
                   [
-                    ['narrator', 'Erzähler'],
-                    ['mixed', 'Gemischt'],
-                    ['passive', 'Passiv'],
+                    ['narrator', msg('Erzähler')],
+                    ['mixed', msg('Gemischt')],
+                    ['passive', msg('Passiv')],
                   ] as Array<[GmStyle, string]>
                 ).map(([id, label]) => (
                   <button
@@ -244,7 +247,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                         : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
                     }`}
                   >
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
@@ -264,7 +267,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                     }
                     className="accent-[var(--accent)]"
                   />
-                  Dauersprech (SL-KI & Rollen sprechen laut)
+                  {t('Dauersprech (SL-KI & Rollen sprechen laut)')}
                 </label>
                 <label className="flex cursor-pointer items-center gap-1.5">
                   <input
@@ -278,7 +281,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                     }
                     className="accent-[var(--accent)]"
                   />
-                  Chronist wertet Live-Transkript automatisch aus
+                  {t('Chronist wertet Live-Transkript automatisch aus')}
                 </label>
                 <label className="flex cursor-pointer items-center gap-1.5">
                   <input
@@ -289,7 +292,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                     }
                     className="accent-[var(--accent)]"
                   />
-                  Neue Widgets direkt auf Bühne
+                  {t('Neue Widgets direkt auf Bühne')}
                 </label>
               </div>
             </div>
@@ -297,7 +300,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
 
           <div className="grid grid-cols-1 gap-3 border-t border-[var(--border)] pt-3 sm:grid-cols-3 text-xs">
             <div>
-              <label className="mb-1 block text-[var(--fg-muted)]">Spielleiter-Stimme (Dauersprech)</label>
+              <label className="mb-1 block text-[var(--fg-muted)]">{t('Spielleiter-Stimme (Dauersprech)')}</label>
               <select
                 value={state.agents.gmVoiceName ?? 'Kore'}
                 onChange={(e) =>
@@ -308,15 +311,15 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                 }
                 className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               >
-                <option value="Kore">Kore (Klar, Erzähler)</option>
-                <option value="Charon">Charon (Tief, Düster)</option>
-                <option value="Puck">Puck (Lebhaft)</option>
-                <option value="Fenrir">Fenrir (Rau)</option>
-                <option value="Zephyr">Zephyr (Sanft)</option>
+                <option value="Kore">{t('Kore (Klar, Erzähler)')}</option>
+                <option value="Charon">{t('Charon (Tief, Düster)')}</option>
+                <option value="Puck">{t('Puck (Lebhaft)')}</option>
+                <option value="Fenrir">{t('Fenrir (Rau)')}</option>
+                <option value="Zephyr">{t('Zephyr (Sanft)')}</option>
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[var(--fg-muted)]">Einmisch-Filter (Dauerzuhören)</label>
+              <label className="mb-1 block text-[var(--fg-muted)]">{t('Einmisch-Filter (Dauerzuhören)')}</label>
               <select
                 value={state.agents.interjectionMode}
                 onChange={(e) =>
@@ -327,15 +330,15 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                 }
                 className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               >
-                <option value="role-fit">Nur wenn es zur Rolle passt</option>
-                <option value="addressed">Nur bei direkter Ansprache</option>
-                <option value="proactive">Proaktiv mit Impulsen</option>
-                <option value="off">Aus (nur Transkript & Chronist)</option>
+                <option value="role-fit">{t('Nur wenn es zur Rolle passt')}</option>
+                <option value="addressed">{t('Nur bei direkter Ansprache')}</option>
+                <option value="proactive">{t('Proaktiv mit Impulsen')}</option>
+                <option value="off">{t('Aus (nur Transkript & Chronist)')}</option>
               </select>
             </div>
             <div>
               <label className="mb-1 block text-[var(--fg-muted)]">
-                Mindestpause zwischen Wortmeldungen ({state.agents.interjectionCooldownSec}s)
+                {t('Mindestpause zwischen Wortmeldungen ({seconds}s)', { seconds: state.agents.interjectionCooldownSec })}
               </label>
               <input
                 type="range"
@@ -360,21 +363,21 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
           <div className="flex items-center gap-2 border-b border-[var(--border)] pb-3">
             <Smartphone className="h-4 w-4 text-[var(--accent)]" />
             <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-              Spieler-Bühne & Smartphone-Companion
+              {t('Spieler-Bühne & Smartphone-Companion')}
             </h2>
           </div>
 
           <div className="mt-3.5 flex items-center gap-4">
             {qrDataUrl && (
               <div className="shrink-0 rounded-md bg-white p-1.5">
-                <img src={qrDataUrl} alt="QR-Code für Spieler-Smartphones" className="h-28 w-28" />
+                <img src={qrDataUrl} alt={t('QR-Code für Spieler-Smartphones')} className="h-28 w-28" />
               </div>
             )}
             <div className="min-w-0 flex-1 space-y-2.5 text-xs">
               <div>
-                <div className="font-semibold text-[var(--fg)]">Smartphone-Ansicht (Spieler)</div>
+                <div className="font-semibold text-[var(--fg)]">{t('Smartphone-Ansicht (Spieler)')}</div>
                 <p className="text-[var(--fg-muted)]">
-                  Für eigenes Inventar, Live-Lebenskraft, geheimes Flüstern und Tisch-Abstimmungen.
+                  {t('Für eigenes Inventar, Live-Lebenskraft, geheimes Flüstern und Tisch-Abstimmungen.')}
                 </p>
                 <div className="mt-1 flex items-center gap-2">
                   <a
@@ -391,13 +394,13 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                     onClick={() => copyText('playUrl', playUrl)}
                     className="text-[var(--fg-muted)] hover:text-[var(--fg)]"
                   >
-                    {copiedKey === 'playUrl' ? 'Kopiert' : 'Link kopieren'}
+                    {copiedKey === 'playUrl' ? t('Kopiert') : t('Link kopieren')}
                   </button>
                 </div>
               </div>
 
               <div className="border-t border-[var(--border)] pt-2">
-                <div className="font-semibold text-[var(--fg)]">Beamer / Zweitmonitor-Bühne</div>
+                <div className="font-semibold text-[var(--fg)]">{t('Beamer / Zweitmonitor-Bühne')}</div>
                 <div className="mt-1 flex items-center gap-2">
                   <a
                     href={stageUrl}
@@ -413,7 +416,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                     onClick={() => copyText('stageUrl', stageUrl)}
                     className="text-[var(--fg-muted)] hover:text-[var(--fg)]"
                   >
-                    {copiedKey === 'stageUrl' ? 'Kopiert' : 'Link kopieren'}
+                    {copiedKey === 'stageUrl' ? t('Kopiert') : t('Link kopieren')}
                   </button>
                 </div>
               </div>
@@ -433,7 +436,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                 <Sparkles className="h-4 w-4 text-emerald-400" />
               )}
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                KI-Status &amp; Modell-Konfiguration
+                {t('KI-Status & Modell-Konfiguration')}
               </h2>
             </div>
             <span
@@ -443,15 +446,15 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                   : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
               }`}
             >
-              {gmStatus?.offlineMode ? 'Offline-Modus · Ohne API-Key' : 'Gemini-KI aktiv'}
+              {gmStatus?.offlineMode ? t('Offline-Modus · Ohne API-Key') : t('Gemini-KI aktiv')}
             </span>
           </div>
 
           <p className="text-xs leading-relaxed text-[var(--fg-muted)]">
             {gmStatus?.offlineMode
-              ? gmStatus.hint ||
-                'Kein GEMINI_API_KEY konfiguriert. Alle lokalen Funktionen (Weltkarte, Würfel, Python-Sandbox, Audio-Mischpult, Multi-Kampagnen, ZIP-Export und Copy-Paste-Prompt) funktionieren voll offline.'
-              : 'Eingebaute Gemini-KI für Spielleiter, Weltdesigner, Biograph, Sprachausgabe und Transkription ist bereit.'}
+              ? t(gmStatus.hint ?? '') ||
+                t('Kein GEMINI_API_KEY konfiguriert. Alle lokalen Funktionen (Weltkarte, Würfel, Python-Sandbox, Audio-Mischpult, Multi-Kampagnen, ZIP-Export und Copy-Paste-Prompt) funktionieren voll offline.')
+              : t('Eingebaute Gemini-KI für Spielleiter, Weltdesigner, Biograph, Sprachausgabe und Transkription ist bereit.')}
           </p>
 
           {gmStatus?.models && (
@@ -461,7 +464,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                 <span className="text-[var(--fg)]">{gmStatus.models.text}</span>
               </div>
               <div>
-                <span className="text-[var(--fg-subtle)]">Bild (RPX_GEMINI_IMAGE_MODEL): </span>
+                <span className="text-[var(--fg-subtle)]">{t('Bild (RPX_GEMINI_IMAGE_MODEL):')} </span>
                 <span className="text-[var(--fg)]">{gmStatus.models.image}</span>
               </div>
               <div>
@@ -481,7 +484,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-[var(--accent)]" />
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                LAN Spielleiter-Schutz &amp; API-Token
+                {t('LAN Spielleiter-Schutz & API-Token')}
               </h2>
             </div>
             {!gmStatus?.isLoopback && gmStatus?.authorized && (
@@ -491,13 +494,16 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                 className="flex items-center gap-1 rounded border border-[var(--border-strong)] px-2.5 py-1 text-xs text-[var(--fg-muted)] hover:border-red-400 hover:text-red-300"
               >
                 <LogOut className="h-3 w-3" />
-                LAN-Sitzung abmelden
+                {t('LAN-Sitzung abmelden')}
               </button>
             )}
           </div>
 
           <p className="text-xs leading-relaxed text-[var(--fg-muted)]">
-            Auf <code className="font-mono-tabular text-[var(--fg)]">127.0.0.1</code> arbeitet das Regiepult direkt. Geräte oder externe LLM-Agenten im LAN authentifizieren sich per <code className="font-mono-tabular text-[var(--fg)]">Authorization: Bearer &lt;GM_TOKEN&gt;</code> oder im LAN-Login-Dialog.
+            {tx('Auf {host} arbeitet das Regiepult direkt. Geräte oder externe LLM-Agenten im LAN authentifizieren sich per {header} oder im LAN-Login-Dialog.', {
+              host: <code className="font-mono-tabular text-[var(--fg)]">127.0.0.1</code>,
+              header: <code className="font-mono-tabular text-[var(--fg)]">Authorization: Bearer &lt;GM_TOKEN&gt;</code>,
+            })}
           </p>
 
           {gmStatus?.gmToken ? (
@@ -509,7 +515,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    aria-label={showRawGmToken ? 'Token verbergen' : 'Token anzeigen'}
+                    aria-label={showRawGmToken ? t('Token verbergen') : t('Token anzeigen')}
                     onClick={() => setShowRawGmToken((v) => !v)}
                     className="rounded border border-[var(--border)] p-1 text-[var(--fg-muted)] hover:text-[var(--fg)]"
                   >
@@ -525,14 +531,16 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    {copiedKey === 'gmToken' ? 'Kopiert' : 'Token kopieren'}
+                    {copiedKey === 'gmToken' ? t('Kopiert') : t('Token kopieren')}
                   </button>
                 </div>
               </div>
             </div>
           ) : (
             <div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--fg-muted)]">
-              Aus Sicherheitsgründen wird das GM-Token im Klartext nur auf dem lokalen Host (<code className="font-mono-tabular">localhost</code>) und im Server-Startlog angezeigt.
+              {tx('Aus Sicherheitsgründen wird das GM-Token im Klartext nur auf dem lokalen Host ({host}) und im Server-Startlog angezeigt.', {
+                host: <code className="font-mono-tabular">localhost</code>,
+              })}
             </div>
           )}
         </section>
@@ -545,10 +553,10 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
             <Terminal className="h-4 w-4 text-[var(--accent)]" />
             <div>
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                Native LLM-Schnittstelle: SKILL.md · llms.txt · Delta-Kontext
+                {t('Native LLM-Schnittstelle: SKILL.md · llms.txt · Delta-Kontext')}
               </h2>
               <p className="text-xs text-[var(--fg-muted)]">
-                Verbinde externe KI-Agenten (CLI, IDE, lokale LLMs oder Python-Skripte) direkt mit deinem Spieltisch.
+                {t('Verbinde externe KI-Agenten (CLI, IDE, lokale LLMs oder Python-Skripte) direkt mit deinem Spieltisch.')}
               </p>
             </div>
           </div>
@@ -558,8 +566,8 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
               [
                 ['skill', '/SKILL.md'],
                 ['llms', '/llms.txt'],
-                ['delta', 'Delta-Kontext (Token-Sparer)'],
-                ['offlinePrompt', 'Copy-Paste-Prompt (Offline / Web-KI)'],
+                ['delta', msg('Delta-Kontext (Token-Sparer)')],
+                ['offlinePrompt', msg('Copy-Paste-Prompt (Offline / Web-KI)')],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -572,7 +580,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                     : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--fg-muted)] hover:text-[var(--fg)]'
                 }`}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
             <button
@@ -592,7 +600,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
               className="flex items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)]"
             >
               {copiedKey === 'activeDoc' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-              {copiedKey === 'activeDoc' ? 'Kopiert' : 'Kopieren'}
+              {copiedKey === 'activeDoc' ? t('Kopiert') : t('Kopieren')}
             </button>
           </div>
         </div>
@@ -600,15 +608,15 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
         {activeDoc === 'offlinePrompt' && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs">
             <span className="text-[var(--fg-muted)]">
-              Komplettpaket für beliebige Web-KI / lokale LLMs (auch ohne API-Key):
+              {t('Komplettpaket für beliebige Web-KI / lokale LLMs (auch ohne API-Key):')}
             </span>
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  ['gm', 'Spielleiter'],
-                  ['world', 'Weltdesigner'],
-                  ['biograph', 'Chronist / Biograph'],
-                  ['npc', 'Einzelrolle'],
+                  ['gm', msg('Spielleiter')],
+                  ['world', msg('Weltdesigner')],
+                  ['biograph', msg('Chronist / Biograph')],
+                  ['npc', msg('Einzelrolle')],
                 ] as const
               ).map(([rId, rLabel]) => (
                 <button
@@ -621,7 +629,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                       : 'border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--fg)]'
                   }`}
                 >
-                  {rLabel}
+                  {t(rLabel)}
                 </button>
               ))}
             </div>
@@ -633,9 +641,9 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
           className="max-h-72 overflow-auto rounded-md border border-[var(--border)] bg-[var(--bg)] p-3.5 font-mono-tabular text-xs leading-relaxed text-[var(--fg-muted)]"
         >
           {activeDoc === 'skill'
-            ? skillMd || 'Lade /SKILL.md...'
+            ? skillMd || t('Lade /SKILL.md...')
             : activeDoc === 'llms'
-              ? llmsTxt || 'Lade /llms.txt...'
+              ? llmsTxt || t('Lade /llms.txt...')
               : activeDoc === 'offlinePrompt'
                 ? buildCopyPastePrompt(offlineRole)
                 : delta.briefingText}
@@ -649,7 +657,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
             <div className="flex items-center gap-2">
               <FolderOpen className="h-4 w-4 text-[var(--accent)]" />
               <h3 className="font-display text-base font-semibold text-[var(--fg)]">
-                Workspace-Dateien (Dateizugriff)
+                {t('Workspace-Dateien (Dateizugriff)')}
               </h3>
             </div>
             <button
@@ -658,7 +666,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
               className="flex items-center gap-1 rounded bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-fg)]"
             >
               <Save className="h-3.5 w-3.5" />
-              Speichern
+              {t('Speichern')}
             </button>
           </div>
 
@@ -684,7 +692,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
               type="text"
               value={newFileName}
               onChange={(e) => setNewFileName(e.target.value)}
-              placeholder="Neue Datei (z.B. raetsel.md)"
+              placeholder={t('Neue Datei (z.B. raetsel.md)')}
               className="flex-1 rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 font-mono-tabular text-xs text-[var(--fg)]"
             />
             <button
@@ -696,18 +704,18 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
               }}
               className="rounded border border-[var(--border-strong)] px-2.5 py-1 text-xs text-[var(--fg)]"
             >
-              Neu
+              {t('Neu')}
             </button>
           </div>
 
           <textarea
             rows={9}
-            aria-label="Inhalt der Workspace-Datei"
+            aria-label={t('Inhalt der Workspace-Datei')}
             value={fileContent}
             onChange={(e) => setFileContent(e.target.value)}
             className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg)] p-2.5 font-mono-tabular text-xs leading-relaxed text-[var(--fg)]"
           />
-          {fileNotice && <div className="text-xs text-emerald-400">{fileNotice}</div>}
+          {fileNotice && <div className="text-xs text-emerald-400">{t(fileNotice)}</div>}
         </section>
 
         {/* Editable System Prompts */}
@@ -716,31 +724,31 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
             <div className="flex items-center gap-2">
               <FileCode2 className="h-4 w-4 text-[var(--accent)]" />
               <h3 className="font-display text-base font-semibold text-[var(--fg)]">
-                Systemprompts der Agenten (gespeichert & manuell sendbar)
+                {t('Systemprompts der Agenten (gespeichert & manuell sendbar)')}
               </h3>
             </div>
-            {promptFeedback && <span className="text-xs text-[var(--accent)]">{promptFeedback}</span>}
+            {promptFeedback && <span className="text-xs text-[var(--accent)]">{t(promptFeedback)}</span>}
           </div>
 
           <div className="space-y-3">
             {(
               [
-                ['gm', 'Spielleiter-KI', 'gm'],
-                ['worldDesigner', 'Weltdesigner (Archivar)', 'world'],
-                ['biograph', 'Biograph (Dossier & Handlung)', 'gm'],
-                ['soloRole1', 'Einzelrollen-KI 1', 'npc'],
+                ['gm', msg('Spielleiter-KI'), 'gm'],
+                ['worldDesigner', msg('Weltdesigner (Archivar)'), 'world'],
+                ['biograph', msg('Biograph (Dossier & Handlung)'), 'gm'],
+                ['soloRole1', msg('Einzelrollen-KI 1'), 'npc'],
               ] as const
             ).map(([key, label, targetAgent]) => (
               <div key={key} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[var(--fg)]">{label}</span>
+                  <span className="font-semibold text-[var(--fg)]">{t(label)}</span>
                   <button
                     type="button"
                     onClick={() => sendManualPrompt(targetAgent, label, state.agents.systemPrompts[key])}
                     className="flex items-center gap-1 text-[var(--accent)] hover:underline"
                   >
                     <Send className="h-3 w-3" />
-                    Manuell senden
+                    {t('Manuell senden')}
                   </button>
                 </div>
                 <textarea

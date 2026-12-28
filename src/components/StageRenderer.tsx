@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Compass, Dices, Sparkles, MapPin, Shield, Sword } from 'lucide-react';
 import { subMapImageSrc } from '../shared/engine';
 import type { SessionState } from '../shared/types';
+import { t } from '../i18n';
 
 interface StageRendererProps {
   state: SessionState;
@@ -71,14 +72,14 @@ export function StageRenderer({
           {stage.activeImageSrc ? (
             <img
               src={stage.activeImageSrc}
-              alt={stage.activeImageTitle || activeLocation?.name || 'Aktuelle Szene'}
+              alt={stage.activeImageTitle || activeLocation?.name || t('Aktuelle Szene')}
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover transition-transform duration-700 ease-out"
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center bg-[var(--surface)] text-[var(--fg-muted)]">
               <Compass className="mb-3 h-10 w-10 opacity-40" />
-              <p className="text-sm">Kein Szenenbild geladen</p>
+              <p className="text-sm">{t('Kein Szenenbild geladen')}</p>
             </div>
           )}
 
@@ -105,10 +106,10 @@ export function StageRenderer({
               <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-white/75">
                 <span>{state.world.name}</span>
                 <span aria-hidden="true">·</span>
-                <span>{stage.viewLevel === 'interior' ? 'Innenansicht' : 'Außenansicht'}</span>
+                <span>{stage.viewLevel === 'interior' ? t('Innenansicht') : t('Außenansicht')}</span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  {stage.dayPhase === 'day' ? 'Tag' : stage.dayPhase === 'dusk' ? 'Dämmerung' : 'Nacht'}
+                  {stage.dayPhase === 'day' ? t('Tag') : stage.dayPhase === 'dusk' ? t('Dämmerung') : t('Nacht')}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono-tabular">{state.world.inGameTime}</span>
@@ -135,7 +136,7 @@ export function StageRenderer({
         <div className="relative h-full w-full">
           <img
             src={activeSubMap ? subMapImageSrc(activeSubMap) : state.world.mapImage}
-            alt={activeSubMap ? `Karte ${activeSubMap.name}` : `Weltkarte ${state.world.name}`}
+            alt={activeSubMap ? t('Karte {name}', { name: activeSubMap.name }) : t('Weltkarte {name}', { name: state.world.name })}
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover"
           />
@@ -148,7 +149,7 @@ export function StageRenderer({
               <button
                 key={loc.id}
                 type="button"
-                aria-label={`Ort ${loc.name} öffnen`}
+                aria-label={t('Ort {name} öffnen', { name: loc.name })}
                 style={{ left: `${loc.x}%`, top: `${loc.y}%` }}
                 onClick={() => onSelectLocation?.(loc.id, 'exterior')}
                 onDoubleClick={() => onSelectLocation?.(loc.id, 'interior')}
@@ -202,11 +203,11 @@ export function StageRenderer({
               <span className="font-display font-semibold">
                 {activeSubMap
                   ? `${activeSubMap.name} · ${state.world.name}`
-                  : `Weltkarte · ${state.world.name} (${state.world.subtitle})`}
+                  : t('Weltkarte · {name} ({subtitle})', { name: state.world.name, subtitle: state.world.subtitle })}
               </span>
               {!activeSubMap && (
                 <span className="font-mono-tabular">
-                  Maßstab 1 cm = {state.rules.mapScaleKmPerCm} km
+                  {t('Maßstab 1 cm = {km} km', { km: state.rules.mapScaleKmPerCm })}
                 </span>
               )}
             </div>
@@ -225,7 +226,7 @@ export function StageRenderer({
               </span>
             </div>
             <span className="text-xs text-[var(--fg-muted)] whitespace-nowrap shrink-0">
-              Quelle: {activeWidget.source.toUpperCase()} · {activeWidget.kind.toUpperCase()}
+              {t('Quelle: {source} · {kind}', { source: activeWidget.source.toUpperCase(), kind: activeWidget.kind.toUpperCase() })}
             </span>
           </div>
           <div className="relative flex-1 overflow-hidden">
@@ -257,7 +258,7 @@ export function StageRenderer({
         <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_center,_#1f2430_0%,_#090b10_75%)] p-8">
           <div className="w-full max-w-xl rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-6 md:p-8">
             <div className="text-xs text-[var(--accent)]">
-              Unikat-Gegenstand · {activeItem.itemClass}
+              {t('Unikat-Gegenstand · {itemClass}', { itemClass: activeItem.itemClass })}
             </div>
             <h2 className="mt-2 font-stage-display text-2xl md:text-3xl font-semibold text-[var(--fg)]">
               {activeItem.name}
@@ -267,12 +268,12 @@ export function StageRenderer({
             </p>
             <div className="mt-5 grid grid-cols-1 gap-3 border-t border-[var(--border)] pt-4 text-sm sm:grid-cols-2">
               <div>
-                <div className="text-xs text-[var(--fg-subtle)]">Funktion</div>
+                <div className="text-xs text-[var(--fg-subtle)]">{t('Funktion')}</div>
                 <div className="mt-0.5 text-[var(--fg)]">{activeItem.functionText}</div>
               </div>
               <div>
-                <div className="text-xs text-[var(--fg-subtle)]">Besonderheit</div>
-                <div className="mt-0.5 text-[var(--fg)]">{activeItem.specialNotes || 'Keine'}</div>
+                <div className="text-xs text-[var(--fg-subtle)]">{t('Besonderheit')}</div>
+                <div className="mt-0.5 text-[var(--fg)]">{activeItem.specialNotes || t('Keine')}</div>
               </div>
             </div>
             {(activeItem.combatBonus !== 0 || activeItem.hpBonus !== 0) && (
@@ -280,7 +281,7 @@ export function StageRenderer({
                 {activeItem.combatBonus !== 0 && (
                   <span className="flex items-center gap-1.5">
                     <Sword className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    Kampfkraft {activeItem.combatBonus > 0 ? `+${activeItem.combatBonus}` : activeItem.combatBonus}
+                    {t('Kampfkraft {bonus}', { bonus: activeItem.combatBonus > 0 ? `+${activeItem.combatBonus}` : activeItem.combatBonus })}
                   </span>
                 )}
                 {activeItem.hpBonus !== 0 && (
@@ -320,7 +321,7 @@ export function StageRenderer({
                     stage.lastDiceRoll.success ? 'text-emerald-400' : 'text-red-400'
                   }`}
                 >
-                  {stage.lastDiceRoll.success ? 'Erfolg' : 'Fehlschlag'} (≥ {stage.lastDiceRoll.threshold})
+                  {stage.lastDiceRoll.success ? t('Erfolg') : t('Fehlschlag')} (≥ {stage.lastDiceRoll.threshold})
                 </span>
               )}
             </div>
@@ -335,7 +336,9 @@ export function StageRenderer({
           className="absolute left-6 top-6 w-80 rounded-lg border border-[var(--border-strong)] bg-black/82 p-4 backdrop-blur-md"
         >
           <div className="text-xs font-medium text-[var(--accent)]">
-            Tisch-Abstimmung · {totalVotes} {totalVotes === 1 ? 'Stimme' : 'Stimmen'}
+            {totalVotes === 1
+ ? t('Tisch-Abstimmung · {n} Stimme', { n: totalVotes })
+ : t('Tisch-Abstimmung · {n} Stimmen', { n: totalVotes })}
           </div>
           <div className="mt-1 text-sm font-semibold text-white">{activePoll.question}</div>
           <div className="mt-3 space-y-2">

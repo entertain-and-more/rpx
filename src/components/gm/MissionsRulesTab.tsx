@@ -16,6 +16,7 @@ import type { Mission, SessionState, SpellDef, StateAction, TypicalItemEntry, Un
 import { createId, sortMissions } from '../../shared/engine';
 import { GENERIC_FANTASY, importRuleset } from '../../shared/rulesets';
 import { SimulationPanel } from './SimulationPanel';
+import { t, msg } from '../../i18n';
 
 interface MissionsRulesTabProps {
   state: SessionState;
@@ -53,16 +54,16 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
       const result = importRuleset(state.rules, await load());
       const saved = await dispatch({ type: 'rules.update', patch: result.patch });
       if (!saved) {
-        setRulesetMessage('Das Regelwerk konnte nicht gespeichert werden.');
+        setRulesetMessage(t('Das Regelwerk konnte nicht gespeichert werden.'));
         return;
       }
       const { weapons, armors, spells, attributes } = result.added;
       setRulesetMessage(
         [
-          `${result.name}: ${weapons} Waffen, ${armors} Rüstungen, ${spells} Zauber und ${attributes} Attribute ergänzt.`,
-          result.skipped > 0 ? `${result.skipped} gleichnamige Einträge übersprungen.` : '',
+          t('{name}: {weapons} Waffen, {armors} Rüstungen, {spells} Zauber und {attributes} Attribute ergänzt.', { name: result.name, weapons, armors, spells, attributes }),
+          result.skipped > 0 ? t('{n} gleichnamige Einträge übersprungen.', { n: result.skipped }) : '',
           result.convertedArmorClass
-            ? 'Rüstungsklassen wurden in Schadensabzug umgerechnet (RK − 10).'
+            ? t('Rüstungsklassen wurden in Schadensabzug umgerechnet (RK − 10).')
             : '',
         ]
           .filter(Boolean)
@@ -71,10 +72,10 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
     } catch (err) {
       setRulesetMessage(
         err instanceof SyntaxError
-          ? 'Die Datei ist kein gültiges JSON.'
+          ? t('Die Datei ist kein gültiges JSON.')
           : err instanceof Error
             ? err.message
-            : 'Import fehlgeschlagen.'
+            : t('Import fehlgeschlagen.')
       );
     }
   }
@@ -184,9 +185,9 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
 
   function resolveOwnerLabel(ownerType: 'location' | 'character', ownerId: string): string {
     if (ownerType === 'character') {
-      return `Figur: ${state.characters.find((c) => c.id === ownerId)?.name ?? ownerId}`;
+      return t('Figur: {name}', { name: state.characters.find((c) => c.id === ownerId)?.name ?? ownerId });
     }
-    return `Ort: ${state.locations.find((l) => l.id === ownerId)?.name ?? ownerId}`;
+    return t('Ort: {name}', { name: state.locations.find((l) => l.id === ownerId)?.name ?? ownerId });
   }
 
   return (
@@ -199,10 +200,10 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             <div className="flex items-center gap-2">
               <Compass className="h-4 w-4 text-[var(--accent)]" />
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                Missionen &amp; Aufträge
+                {t('Missionen & Aufträge')}
               </h2>
             </div>
-            <span className="text-xs text-[var(--fg-muted)]">Aktive immer oben</span>
+            <span className="text-xs text-[var(--fg-muted)]">{t('Aktive immer oben')}</span>
           </div>
 
           <form onSubmit={handleAddMission} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
@@ -210,30 +211,30 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
               type="text"
               value={misTitle}
               onChange={(e) => setMisTitle(e.target.value)}
-              placeholder="Missionstitel..."
+              placeholder={t('Missionstitel...')}
               className="sm:col-span-5 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
             />
             <select
-              aria-label="Missionsumfang"
+              aria-label={t('Missionsumfang')}
               value={misScope}
               onChange={(e) => setMisScope(e.target.value as 'group' | 'single')}
               className="sm:col-span-3 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1.5 text-xs text-[var(--fg)]"
             >
-              <option value="group">Gruppenquest</option>
-              <option value="single">Einzelauftrag</option>
+              <option value="group">{t('Gruppenquest')}</option>
+              <option value="single">{t('Einzelauftrag')}</option>
             </select>
             <input
               type="text"
               value={misDeadline}
               onChange={(e) => setMisDeadline(e.target.value)}
-              placeholder="Frist (optional)"
+              placeholder={t('Frist (optional)')}
               className="sm:col-span-4 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
             />
             <input
               type="text"
               value={misDesc}
               onChange={(e) => setMisDesc(e.target.value)}
-              placeholder="Ziel & Beschreibung..."
+              placeholder={t('Ziel & Beschreibung...')}
               className="sm:col-span-9 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
             />
             <button
@@ -241,7 +242,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
               className="sm:col-span-3 flex items-center justify-center gap-1 rounded bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-fg)]"
             >
               <Plus className="h-3.5 w-3.5" />
-              Anlegen
+              {t('Anlegen')}
             </button>
           </form>
 
@@ -262,16 +263,16 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                             : 'text-red-400'
                       }`}
                     >
-                      {m.status === 'active' ? 'Aktiv' : m.status === 'completed' ? 'Erfüllt' : 'Fehlgeschlagen'}
+                      {m.status === 'active' ? t('Aktiv') : m.status === 'completed' ? t('Erfüllt') : t('Fehlgeschlagen')}
                     </span>
                     <span className="text-[var(--fg-subtle)]">·</span>
                     <span className="text-[var(--fg-muted)]">
-                      {m.scope === 'group' ? 'Gruppe' : 'Einzelcharakter'}
+                      {m.scope === 'group' ? t('Gruppe') : t('Einzelcharakter')}
                     </span>
                     {m.deadline && (
                       <>
                         <span className="text-[var(--fg-subtle)]">·</span>
-                        <span className="text-[var(--fg-muted)]">Frist: {m.deadline}</span>
+                        <span className="text-[var(--fg-muted)]">{t('Frist: {deadline}', { deadline: m.deadline })}</span>
                       </>
                     )}
                   </div>
@@ -282,7 +283,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    aria-label={`Status von ${m.title} wechseln`}
+                    aria-label={t('Status von {title} wechseln', { title: m.title })}
                     onClick={() =>
                       dispatch({
                         type: 'mission.setStatus',
@@ -296,7 +297,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   </button>
                   <button
                     type="button"
-                    aria-label={`Mission ${m.title} löschen`}
+                    aria-label={t('Mission {title} löschen', { title: m.title })}
                     onClick={() => dispatch({ type: 'mission.delete', missionId: m.id })}
                     className="rounded border border-[var(--border)] p-1.5 text-[var(--fg-subtle)] hover:text-red-400"
                   >
@@ -314,11 +315,11 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             <div className="flex items-center gap-2">
               <Package className="h-4 w-4 text-[var(--accent)]" />
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                Unikat-Item-Registry (Einzelinstanzen)
+                {t('Unikat-Item-Registry (Einzelinstanzen)')}
               </h2>
             </div>
             <span className="font-mono-tabular text-xs text-[var(--fg-muted)]">
-              {state.uniqueItems.length} Unikate
+              {t('{n} Unikate', { n: state.uniqueItems.length })}
             </span>
           </div>
 
@@ -327,33 +328,33 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
               type="text"
               value={itemName}
               onChange={(e) => setItemName(e.target.value)}
-              placeholder="Unikat-Name..."
+              placeholder={t('Unikat-Name...')}
               className="sm:col-span-5 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
             />
             <input
               type="text"
               value={itemClass}
               onChange={(e) => setItemClass(e.target.value)}
-              placeholder="Klasse"
+              placeholder={t('Klasse')}
               className="sm:col-span-3 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
             />
             <select
-              aria-label="Startbesitzer"
+              aria-label={t('Startbesitzer')}
               value={itemOwner}
               onChange={(e) => setItemOwner(e.target.value)}
               className="sm:col-span-4 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1.5 text-xs text-[var(--fg)]"
             >
-              <optgroup label="Orte">
+              <optgroup label={t('Orte')}>
                 {state.locations.map((l) => (
                   <option key={l.id} value={`location:${l.id}`}>
-                    Ort: {l.name}
+                    {t('Ort: {name}', { name: l.name })}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Charaktere">
+              <optgroup label={t('Charaktere')}>
                 {state.characters.map((c) => (
                   <option key={c.id} value={`character:${c.id}`}>
-                    Figur: {c.name}
+                    {t('Figur: {name}', { name: c.name })}
                   </option>
                 ))}
               </optgroup>
@@ -362,22 +363,22 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
               type="text"
               value={itemFunc}
               onChange={(e) => setItemFunc(e.target.value)}
-              placeholder="Funktion / Wirkung..."
+              placeholder={t('Funktion / Wirkung...')}
               className="sm:col-span-7 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
             />
             <input
               type="number"
-              aria-label="Kampfkraft-Bonus"
+              aria-label={t('Kampfkraft-Bonus')}
               value={itemCombat}
               onChange={(e) => setItemCombat(Number(e.target.value))}
-              placeholder="Kampf +"
+              placeholder={t('Kampf +')}
               className="sm:col-span-2 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1.5 font-mono-tabular text-xs text-[var(--fg)]"
             />
             <button
               type="submit"
               className="sm:col-span-3 rounded bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-fg)]"
             >
-              Registrieren
+              {t('Registrieren')}
             </button>
           </form>
 
@@ -400,7 +401,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <ArrowRightLeft className="h-3.5 w-3.5 text-[var(--fg-subtle)]" />
                   <select
-                    aria-label={`Besitzer für ${item.name} ändern`}
+                    aria-label={t('Besitzer für {name} ändern', { name: item.name })}
                     value={`${item.ownerType}:${item.ownerId}`}
                     onChange={(e) => {
                       const [ownerType, ownerId] = e.target.value.split(':') as ['location' | 'character', string];
@@ -408,17 +409,17 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     }}
                     className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                   >
-                    <optgroup label="Orte">
+                    <optgroup label={t('Orte')}>
                       {state.locations.map((l) => (
                         <option key={l.id} value={`location:${l.id}`}>
-                          Ort: {l.name}
+                          {t('Ort: {name}', { name: l.name })}
                         </option>
                       ))}
                     </optgroup>
-                    <optgroup label="Charaktere">
+                    <optgroup label={t('Charaktere')}>
                       {state.characters.map((c) => (
                         <option key={c.id} value={`character:${c.id}`}>
-                          Figur: {c.name}
+                          {t('Figur: {name}', { name: c.name })}
                         </option>
                       ))}
                     </optgroup>
@@ -428,7 +429,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     onClick={() => dispatch({ type: 'stage.showItem', itemId: item.id })}
                     className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-[var(--accent)] hover:border-[var(--accent)] whitespace-nowrap"
                   >
-                    Bühne
+                    {t('Bühne')}
                   </button>
                 </div>
               </div>
@@ -444,45 +445,45 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             <Boxes className="h-4 w-4 text-[var(--accent)]" />
             <div>
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                Typische Massen-Items &amp; Ortsbestände
+                {t('Typische Massen-Items & Ortsbestände')}
               </h2>
               <p className="text-xs text-[var(--fg-muted)]">
-                Verwalte Vorräte, Werkzeuge, Fackeln oder Handelswaren an beliebigen Orten.
+                {t('Verwalte Vorräte, Werkzeuge, Fackeln oder Handelswaren an beliebigen Orten.')}
               </p>
             </div>
           </div>
           <span className="font-mono-tabular text-xs text-[var(--fg-muted)]">
-            {state.typicalItems.length} Einträge
+            {t('{n} Einträge', { n: state.typicalItems.length })}
           </span>
         </div>
 
         <form onSubmit={handleAddTypicalItem} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
           <input
             type="text"
-            aria-label="Name des Massen-Items"
+            aria-label={t('Name des Massen-Items')}
             value={typName}
             onChange={(e) => setTypName(e.target.value)}
-            placeholder="Item-Name (z.B. Fackel, Seil)..."
+            placeholder={t('Item-Name (z.B. Fackel, Seil)...')}
             className="sm:col-span-3 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
           />
           <input
             type="text"
-            aria-label="Oberklasse"
+            aria-label={t('Oberklasse')}
             value={typSuper}
             onChange={(e) => setTypSuper(e.target.value)}
-            placeholder="Oberklasse"
+            placeholder={t('Oberklasse')}
             className="sm:col-span-2 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
           />
           <input
             type="text"
-            aria-label="Unterklasse"
+            aria-label={t('Unterklasse')}
             value={typSub}
             onChange={(e) => setTypSub(e.target.value)}
-            placeholder="Unterklasse"
+            placeholder={t('Unterklasse')}
             className="sm:col-span-2 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
           />
           <select
-            aria-label="Ort für Massen-Item"
+            aria-label={t('Ort für Massen-Item')}
             value={typLocId}
             onChange={(e) => setTypLocId(e.target.value)}
             className="sm:col-span-2 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1.5 text-xs text-[var(--fg)]"
@@ -496,7 +497,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
           <input
             type="number"
             min={1}
-            aria-label="Anfangsmenge"
+            aria-label={t('Anfangsmenge')}
             value={typQty}
             onChange={(e) => setTypQty(Number(e.target.value))}
             className="sm:col-span-1 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1.5 font-mono-tabular text-xs text-[var(--fg)]"
@@ -506,7 +507,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             className="sm:col-span-2 flex items-center justify-center gap-1 rounded bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-fg)]"
           >
             <Plus className="h-3.5 w-3.5" />
-            Hinzufügen
+            {t('Hinzufügen')}
           </button>
         </form>
 
@@ -527,7 +528,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
-                    aria-label={`${item.name} verringern`}
+                    aria-label={t('{name} verringern', { name: item.name })}
                     onClick={() => dispatch({ type: 'item.updateTypicalQty', itemId: item.id, delta: -1 })}
                     className="rounded border border-[var(--border)] p-1 text-[var(--fg-muted)] hover:text-[var(--fg)]"
                   >
@@ -538,7 +539,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   </span>
                   <button
                     type="button"
-                    aria-label={`${item.name} erhöhen`}
+                    aria-label={t('{name} erhöhen', { name: item.name })}
                     onClick={() => dispatch({ type: 'item.updateTypicalQty', itemId: item.id, delta: 1 })}
                     className="rounded border border-[var(--border)] p-1 text-[var(--fg-muted)] hover:text-[var(--fg)]"
                   >
@@ -546,7 +547,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   </button>
                   <button
                     type="button"
-                    aria-label={`${item.name} löschen`}
+                    aria-label={t('{name} löschen', { name: item.name })}
                     onClick={() => dispatch({ type: 'item.deleteTypical', itemId: item.id })}
                     className="ml-1 rounded p-1 text-[var(--fg-subtle)] hover:text-red-400"
                   >
@@ -566,10 +567,10 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             <Sliders className="h-4 w-4 text-[var(--accent)]" />
             <div>
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                Modulare Regel-Adapter &amp; Simulations-Engine
+                {t('Modulare Regel-Adapter & Simulations-Engine')}
               </h2>
               <p className="text-xs text-[var(--fg-muted)]">
-                Schalte Simulationsmodule frei, berechne Zeit, Survival, Kämpfe &amp; Reisen deterministisch und pflege alle Regel-Kataloge direkt in der Oberfläche.
+                {t('Schalte Simulationsmodule frei, berechne Zeit, Survival, Kämpfe & Reisen deterministisch und pflege alle Regel-Kataloge direkt in der Oberfläche.')}
               </p>
             </div>
           </div>
@@ -582,7 +583,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 onChange={(e) => dispatch({ type: 'rules.update', patch: { combatEnabled: e.target.checked } })}
                 className="accent-[var(--accent)]"
               />
-              Kampf &amp; Magie
+              {t('Kampf & Magie')}
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
@@ -591,7 +592,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 onChange={(e) => dispatch({ type: 'rules.update', patch: { survivalEnabled: e.target.checked } })}
                 className="accent-[var(--accent)]"
               />
-              Survival &amp; Zeit
+              {t('Survival & Zeit')}
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
@@ -600,7 +601,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 onChange={(e) => dispatch({ type: 'rules.update', patch: { travelEnabled: e.target.checked } })}
                 className="accent-[var(--accent)]"
               />
-              Reisen &amp; Straßen
+              {t('Reisen & Straßen')}
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
@@ -609,7 +610,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 onChange={(e) => dispatch({ type: 'rules.update', patch: { nationsEnabled: e.target.checked } })}
                 className="accent-[var(--accent)]"
               />
-              Nationen
+              {t('Nationen')}
             </label>
           </div>
         </div>
@@ -621,11 +622,11 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
         <div className="flex flex-wrap gap-1 border-b border-[var(--border)] pb-3">
           {(
             [
-              ['combat', 'Waffen, Rüstung & Magie'],
-              ['survival', 'Zeit, Hunger & Katastrophen'],
-              ['travel', 'Fahrzeuge & Wege'],
-              ['nations', 'Nationen & Regionen'],
-              ['custom', 'Eigene LLM-Felder'],
+              ['combat', msg('Waffen, Rüstung & Magie')],
+              ['survival', msg('Zeit, Hunger & Katastrophen')],
+              ['travel', msg('Fahrzeuge & Wege')],
+              ['nations', msg('Nationen & Regionen')],
+              ['custom', msg('Eigene LLM-Felder')],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -638,23 +639,23 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--fg-muted)] hover:text-[var(--fg)]'
               }`}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
 
         {adapterTab === 'combat' && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-semibold text-[var(--fg)]">Regelwerk ergänzen:</span>
+            <span className="font-semibold text-[var(--fg)]">{t('Regelwerk ergänzen:')}</span>
             <button
               type="button"
               onClick={() => void addRuleset(async () => GENERIC_FANTASY)}
               className="rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-1.5 font-medium text-[var(--fg)] hover:border-[var(--accent)]"
             >
-              Generische Fantasy
+              {t('Generische Fantasy')}
             </button>
             <label className="cursor-pointer rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-1.5 font-medium text-[var(--fg)] focus-within:border-[var(--accent)] hover:border-[var(--accent)]">
-              Eigene JSON-Datei
+              {t('Eigene JSON-Datei')}
               <input
                 type="file"
                 accept=".json,application/json"
@@ -668,7 +669,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             </label>
             {rulesetMessage && (
               <span role="status" className="text-[var(--fg-muted)]">
-                {rulesetMessage}
+                {t(rulesetMessage)}
               </span>
             )}
           </div>
@@ -680,7 +681,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 font-semibold text-[var(--fg)]">
                 <Sword className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Waffen ({state.rules.weapons.length})
+                {t('Waffen ({n})', { n: state.rules.weapons.length })}
               </div>
               {state.rules.weapons.map((w) => (
                 <div key={w.id} className="rounded border border-[var(--border)] bg-[var(--bg)] p-2.5">
@@ -692,7 +693,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                       </span>
                       <button
                         type="button"
-                        aria-label={`Waffe ${w.name} löschen`}
+                        aria-label={t('Waffe {name} löschen', { name: w.name })}
                         onClick={() =>
                           dispatch({
                             type: 'rules.update',
@@ -706,31 +707,31 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     </div>
                   </div>
                   <div className="mt-0.5 text-[var(--fg-muted)]">
-                    Trefferquote {w.accuracy}% {w.speciesBonus ? `· ${w.speciesBonus}` : ''}
+                    {t('Trefferquote {percent}%', { percent: w.accuracy })} {w.speciesBonus ? `· ${w.speciesBonus}` : ''}
                   </div>
                 </div>
               ))}
               <div className="space-y-1.5 rounded border border-dashed border-[var(--border-strong)] p-2">
                 <input
                   type="text"
-                  aria-label="Name neue Waffe"
+                  aria-label={t('Name neue Waffe')}
                   value={weaponName}
                   onChange={(e) => setWeaponName(e.target.value)}
-                  placeholder="Neue Waffe..."
+                  placeholder={t('Neue Waffe...')}
                   className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                 />
                 <div className="grid grid-cols-3 gap-1.5">
                   <input
                     type="number"
-                    aria-label="Trefferquote %"
+                    aria-label={t('Trefferquote %')}
                     value={weaponAcc}
                     onChange={(e) => setWeaponAcc(Number(e.target.value))}
-                    placeholder="Quote %"
+                    placeholder={t('Quote %')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono-tabular text-xs text-[var(--fg)]"
                   />
                   <input
                     type="number"
-                    aria-label="Min Schaden"
+                    aria-label={t('Min Schaden')}
                     value={weaponMin}
                     onChange={(e) => setWeaponMin(Number(e.target.value))}
                     placeholder="Min"
@@ -738,7 +739,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   />
                   <input
                     type="number"
-                    aria-label="Max Schaden"
+                    aria-label={t('Max Schaden')}
                     value={weaponMax}
                     onChange={(e) => setWeaponMax(Number(e.target.value))}
                     placeholder="Max"
@@ -771,7 +772,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   }}
                   className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] py-1 font-medium text-[var(--fg)] hover:border-[var(--accent)]"
                 >
-                  + Waffe hinzufügen
+                  {t('+ Waffe hinzufügen')}
                 </button>
               </div>
             </div>
@@ -780,7 +781,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 font-semibold text-[var(--fg)]">
                 <Shield className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Schutzgegenstände ({state.rules.armors.length})
+                {t('Schutzgegenstände ({n})', { n: state.rules.armors.length })}
               </div>
               {state.rules.armors.map((a) => (
                 <div key={a.id} className="rounded border border-[var(--border)] bg-[var(--bg)] p-2.5">
@@ -788,11 +789,11 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     <span>{a.name}</span>
                     <div className="flex items-center gap-2">
                       <span className="font-mono-tabular">
-                        Schutz {a.minProtection}–{a.maxProtection}
+                        {t('Schutz {min}–{max}', { min: a.minProtection, max: a.maxProtection })}
                       </span>
                       <button
                         type="button"
-                        aria-label={`Rüstung ${a.name} löschen`}
+                        aria-label={t('Rüstung {name} löschen', { name: a.name })}
                         onClick={() =>
                           dispatch({
                             type: 'rules.update',
@@ -806,23 +807,23 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     </div>
                   </div>
                   <div className="mt-0.5 text-[var(--fg-muted)]">
-                    Zuverlässigkeit {a.reliability}% · Median {a.avgProtection}
+                    {t('Zuverlässigkeit {percent}% · Median {median}', { percent: a.reliability, median: a.avgProtection })}
                   </div>
                 </div>
               ))}
               <div className="space-y-1.5 rounded border border-dashed border-[var(--border-strong)] p-2">
                 <input
                   type="text"
-                  aria-label="Name neue Rüstung"
+                  aria-label={t('Name neue Rüstung')}
                   value={armorName}
                   onChange={(e) => setArmorName(e.target.value)}
-                  placeholder="Neue Rüstung / Schild..."
+                  placeholder={t('Neue Rüstung / Schild...')}
                   className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                 />
                 <div className="grid grid-cols-3 gap-1.5">
                   <input
                     type="number"
-                    aria-label="Min Schutz"
+                    aria-label={t('Min Schutz')}
                     value={armorMin}
                     onChange={(e) => setArmorMin(Number(e.target.value))}
                     placeholder="Min"
@@ -830,7 +831,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   />
                   <input
                     type="number"
-                    aria-label="Max Schutz"
+                    aria-label={t('Max Schutz')}
                     value={armorMax}
                     onChange={(e) => setArmorMax(Number(e.target.value))}
                     placeholder="Max"
@@ -838,10 +839,10 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   />
                   <input
                     type="number"
-                    aria-label="Zuverlässigkeit %"
+                    aria-label={t('Zuverlässigkeit %')}
                     value={armorRel}
                     onChange={(e) => setArmorRel(Number(e.target.value))}
-                    placeholder="Zuverl. %"
+                    placeholder={t('Zuverl. %')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono-tabular text-xs text-[var(--fg)]"
                   />
                 </div>
@@ -871,21 +872,21 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   }}
                   className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] py-1 font-medium text-[var(--fg)] hover:border-[var(--accent)]"
                 >
-                  + Rüstung hinzufügen
+                  {t('+ Rüstung hinzufügen')}
                 </button>
               </div>
             </div>
 
             {/* Spells */}
             <div className="space-y-2">
-              <div className="font-semibold text-[var(--fg)]">Zauber &amp; Magie ({state.rules.spells.length})</div>
+              <div className="font-semibold text-[var(--fg)]">{t('Zauber & Magie ({n})', { n: state.rules.spells.length })}</div>
               {state.rules.spells.map((s) => (
                 <div key={s.id} className="rounded border border-[var(--border)] bg-[var(--bg)] p-2.5">
                   <div className="flex items-center justify-between gap-2 font-semibold text-[var(--fg)]">
                     <span>{s.name}</span>
                     <button
                       type="button"
-                      aria-label={`Zauber ${s.name} löschen`}
+                      aria-label={t('Zauber {name} löschen', { name: s.name })}
                       onClick={() =>
                         dispatch({
                           type: 'rules.update',
@@ -898,55 +899,55 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     </button>
                   </div>
                   <div className="mt-0.5 text-[var(--fg-muted)]">
-                    Reichweite: {s.range} · Ziel: {s.target} · {s.effectType} · {s.description}
+                    {t('Reichweite: {range} · Ziel: {target} · {effect} · {description}', { range: s.range, target: t(s.target), effect: t(s.effectType), description: s.description })}
                   </div>
                 </div>
               ))}
               <div className="space-y-1.5 rounded border border-dashed border-[var(--border-strong)] p-2">
                 <input
                   type="text"
-                  aria-label="Name neuer Zauber"
+                  aria-label={t('Name neuer Zauber')}
                   value={spellName}
                   onChange={(e) => setSpellName(e.target.value)}
-                  placeholder="Neuer Zauber / Ritual..."
+                  placeholder={t('Neuer Zauber / Ritual...')}
                   className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                 />
                 <div className="grid grid-cols-3 gap-1.5">
                   <input
                     type="text"
-                    aria-label="Reichweite Zauber"
+                    aria-label={t('Reichweite Zauber')}
                     value={spellRange}
                     onChange={(e) => setSpellRange(e.target.value)}
-                    placeholder="Reichweite"
+                    placeholder={t('Reichweite')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                   />
                   <select
-                    aria-label="Ziel Zauber"
+                    aria-label={t('Ziel Zauber')}
                     value={spellTarget}
                     onChange={(e) => setSpellTarget(e.target.value as SpellDef['target'])}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-1.5 py-1 text-xs text-[var(--fg)]"
                   >
-                    <option value="person">Person</option>
-                    <option value="item">Objekt</option>
-                    <option value="area">Gebiet</option>
+                    <option value="person">{t('Person')}</option>
+                    <option value="item">{t('Objekt')}</option>
+                    <option value="area">{t('Gebiet')}</option>
                   </select>
                   <select
-                    aria-label="Wirkung Zauber"
+                    aria-label={t('Wirkung Zauber')}
                     value={spellEffect}
                     onChange={(e) => setSpellEffect(e.target.value as SpellDef['effectType'])}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-1.5 py-1 text-xs text-[var(--fg)]"
                   >
-                    <option value="damage">Schaden</option>
-                    <option value="utility">Nutzen</option>
-                    <option value="manipulation">Manipulation</option>
+                    <option value="damage">{t('Schaden')}</option>
+                    <option value="utility">{t('Nutzen')}</option>
+                    <option value="manipulation">{t('Manipulation')}</option>
                   </select>
                 </div>
                 <input
                   type="text"
-                  aria-label="Beschreibung Zauber"
+                  aria-label={t('Beschreibung Zauber')}
                   value={spellDesc}
                   onChange={(e) => setSpellDesc(e.target.value)}
-                  placeholder="Wirkung kurz beschreiben..."
+                  placeholder={t('Wirkung kurz beschreiben...')}
                   className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                 />
                 <button
@@ -975,7 +976,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   }}
                   className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] py-1 font-medium text-[var(--fg)] hover:border-[var(--accent)]"
                 >
-                  + Zauber hinzufügen
+                  {t('+ Zauber hinzufügen')}
                 </button>
               </div>
             </div>
@@ -985,7 +986,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
         {adapterTab === 'survival' && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
             <div>
-              <label className="mb-1 block text-[var(--fg-muted)]">Name der Lebenseinheit</label>
+              <label className="mb-1 block text-[var(--fg-muted)]">{t('Name der Lebenseinheit')}</label>
               <input
                 type="text"
                 value={state.rules.lifeUnitName}
@@ -995,7 +996,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             </div>
             <div>
               <label className="mb-1 block text-[var(--fg-muted)]">
-                1 echte Stunde = Spielstunden ({state.rules.realHourToGameHours}h)
+                {t('1 echte Stunde = Spielstunden ({hours}h)', { hours: state.rules.realHourToGameHours })}
               </label>
               <input
                 type="number"
@@ -1010,14 +1011,14 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             </div>
             <div>
               <label className="mb-1 block text-[var(--fg-muted)]">
-                Tageslänge / Tageslicht ({state.rules.dayLengthHours}h / {state.rules.daylightHours}h)
+                {t('Tageslänge / Tageslicht ({day}h / {light}h)', { day: state.rules.dayLengthHours, light: state.rules.daylightHours })}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
                   min={6}
                   max={48}
-                  aria-label="Tageslänge in Stunden"
+                  aria-label={t('Tageslänge in Stunden')}
                   value={state.rules.dayLengthHours}
                   onChange={(e) =>
                     dispatch({ type: 'rules.update', patch: { dayLengthHours: Number(e.target.value) || 24 } })
@@ -1028,7 +1029,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   type="number"
                   min={2}
                   max={40}
-                  aria-label="Tageslichtstunden"
+                  aria-label={t('Tageslichtstunden')}
                   value={state.rules.daylightHours}
                   onChange={(e) =>
                     dispatch({ type: 'rules.update', patch: { daylightHours: Number(e.target.value) || 12 } })
@@ -1039,7 +1040,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             </div>
             <div>
               <label className="mb-1 block text-[var(--fg-muted)]">
-                Katastrophen-Wahrscheinlichkeit ({state.rules.disasterProbability}%)
+                {t('Katastrophen-Wahrscheinlichkeit ({percent}%)', { percent: state.rules.disasterProbability })}
               </label>
               <input
                 type="range"
@@ -1054,7 +1055,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             </div>
             <div>
               <label className="mb-1 block text-[var(--fg-muted)]">
-                Konflikt-/Kriegs-Wahrscheinlichkeit ({state.rules.warProbability}%)
+                {t('Konflikt-/Kriegs-Wahrscheinlichkeit ({percent}%)', { percent: state.rules.warProbability })}
               </label>
               <input
                 type="range"
@@ -1077,7 +1078,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   }
                   className="accent-[var(--accent)]"
                 />
-                Hunger/Durst ≥ 85% kostet {state.rules.lifeUnitName}
+                {t('Hunger/Durst ≥ 85% kostet {unit}', { unit: state.rules.lifeUnitName })}
               </label>
               <label className="flex cursor-pointer items-center gap-2 text-[var(--fg)]">
                 <input
@@ -1088,7 +1089,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   }
                   className="accent-[var(--accent)]"
                 />
-                Straßen- &amp; Ausrüstungs-Verschleiß simulieren
+                {t('Straßen- & Ausrüstungs-Verschleiß simulieren')}
               </label>
             </div>
           </div>
@@ -1100,7 +1101,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[var(--fg)]">
-                  Fahrzeuge ({state.rules.vehicles.length})
+                  {t('Fahrzeuge ({n})', { n: state.rules.vehicles.length })}
                 </span>
                 <label className="flex items-center gap-1.5 text-[var(--fg-muted)]">
                   <span>1 cm =</span>
@@ -1108,7 +1109,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     type="number"
                     min={0.5}
                     step={0.5}
-                    aria-label="Kartenmaßstab km pro cm"
+                    aria-label={t('Kartenmaßstab km pro cm')}
                     value={state.rules.mapScaleKmPerCm}
                     onChange={(e) =>
                       dispatch({ type: 'rules.update', patch: { mapScaleKmPerCm: Number(e.target.value) || 1 } })
@@ -1126,7 +1127,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     </span>
                     <button
                       type="button"
-                      aria-label={`Fahrzeug ${v.name} löschen`}
+                      aria-label={t('Fahrzeug {name} löschen', { name: v.name })}
                       onClick={() =>
                         dispatch({
                           type: 'rules.update',
@@ -1139,7 +1140,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     </button>
                   </div>
                   <div className="mt-0.5 font-mono-tabular text-[var(--fg-muted)]">
-                    {v.minSpeedKmh} / {v.avgSpeedKmh} / {v.maxSpeedKmh} km/h · {v.driveType} · Verbrauch: {v.consumptionPerKm}
+                    {v.minSpeedKmh} / {v.avgSpeedKmh} / {v.maxSpeedKmh} km/h · {v.driveType} · {t('Verbrauch: {value}', { value: v.consumptionPerKm })}
                   </div>
                 </div>
               ))}
@@ -1147,44 +1148,44 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 <div className="grid grid-cols-2 gap-1.5">
                   <input
                     type="text"
-                    aria-label="Name neues Fahrzeug"
+                    aria-label={t('Name neues Fahrzeug')}
                     value={vehName}
                     onChange={(e) => setVehName(e.target.value)}
-                    placeholder="Neues Fahrzeug (z.B. Kutsche)..."
+                    placeholder={t('Neues Fahrzeug (z.B. Kutsche)...')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                   />
                   <input
                     type="text"
-                    aria-label="Kategorie Fahrzeug"
+                    aria-label={t('Kategorie Fahrzeug')}
                     value={vehCategory}
                     onChange={(e) => setVehCategory(e.target.value)}
-                    placeholder="Kategorie"
+                    placeholder={t('Kategorie')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                   />
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   <input
                     type="number"
-                    aria-label="Durchschnittsgeschwindigkeit km/h"
+                    aria-label={t('Durchschnittsgeschwindigkeit km/h')}
                     value={vehAvg}
                     onChange={(e) => setVehAvg(Number(e.target.value))}
-                    placeholder="Ø km/h"
+                    placeholder={t('Ø km/h')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono-tabular text-xs text-[var(--fg)]"
                   />
                   <input
                     type="text"
-                    aria-label="Antriebsart"
+                    aria-label={t('Antriebsart')}
                     value={vehDrive}
                     onChange={(e) => setVehDrive(e.target.value)}
-                    placeholder="Antrieb"
+                    placeholder={t('Antrieb')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                   />
                   <input
                     type="text"
-                    aria-label="Verbrauch"
+                    aria-label={t('Verbrauch')}
                     value={vehConsumption}
                     onChange={(e) => setVehConsumption(e.target.value)}
-                    placeholder="Verbrauch"
+                    placeholder={t('Verbrauch')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                   />
                 </div>
@@ -1216,7 +1217,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   }}
                   className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] py-1 font-medium text-[var(--fg)] hover:border-[var(--accent)]"
                 >
-                  + Fahrzeug hinzufügen
+                  {t('+ Fahrzeug hinzufügen')}
                 </button>
               </div>
             </div>
@@ -1224,7 +1225,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             {/* Roads */}
             <div className="space-y-2">
               <div className="font-semibold text-[var(--fg)]">
-                Straßen &amp; Wegeigenschaften ({state.rules.roads.length})
+                {t('Straßen & Wegeigenschaften ({n})', { n: state.rules.roads.length })}
               </div>
               {state.rules.roads.map((r) => (
                 <div key={r.id} className="rounded border border-[var(--border)] bg-[var(--bg)] p-2.5">
@@ -1234,7 +1235,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     </span>
                     <button
                       type="button"
-                      aria-label={`Straße ${r.name} löschen`}
+                      aria-label={t('Straße {name} löschen', { name: r.name })}
                       onClick={() =>
                         dispatch({
                           type: 'rules.update',
@@ -1247,7 +1248,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     </button>
                   </div>
                   <div className="mt-0.5 font-mono-tabular text-[var(--fg-muted)]">
-                    Breite {r.widthMeters}m · Verwitterung {r.weatheringPerYear}%/Jahr · Rollwiderstand {r.rollingResistance}
+                    {t('Breite {width}m · Verwitterung {weathering}%/Jahr · Rollwiderstand {resistance}', { width: r.widthMeters, weathering: r.weatheringPerYear, resistance: r.rollingResistance })}
                   </div>
                 </div>
               ))}
@@ -1255,45 +1256,45 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 <div className="grid grid-cols-2 gap-1.5">
                   <input
                     type="text"
-                    aria-label="Name neue Straße"
+                    aria-label={t('Name neue Straße')}
                     value={roadName}
                     onChange={(e) => setRoadName(e.target.value)}
-                    placeholder="Neue Straße / Pfad..."
+                    placeholder={t('Neue Straße / Pfad...')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                   />
                   <input
                     type="text"
-                    aria-label="Straßenmaterial"
+                    aria-label={t('Straßenmaterial')}
                     value={roadMaterial}
                     onChange={(e) => setRoadMaterial(e.target.value)}
-                    placeholder="Material"
+                    placeholder={t('Material')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--fg)]"
                   />
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   <input
                     type="number"
-                    aria-label="Breite in Metern"
+                    aria-label={t('Breite in Metern')}
                     value={roadWidth}
                     onChange={(e) => setRoadWidth(Number(e.target.value))}
-                    placeholder="Breite m"
+                    placeholder={t('Breite m')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono-tabular text-xs text-[var(--fg)]"
                   />
                   <input
                     type="number"
-                    aria-label="Verwitterung %/Jahr"
+                    aria-label={t('Verwitterung %/Jahr')}
                     value={roadWeathering}
                     onChange={(e) => setRoadWeathering(Number(e.target.value))}
-                    placeholder="Verwitt. %"
+                    placeholder={t('Verwitt. %')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono-tabular text-xs text-[var(--fg)]"
                   />
                   <input
                     type="number"
                     step="0.1"
-                    aria-label="Rollwiderstand"
+                    aria-label={t('Rollwiderstand')}
                     value={roadResistance}
                     onChange={(e) => setRoadResistance(Number(e.target.value))}
-                    placeholder="Widerst."
+                    placeholder={t('Widerst.')}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono-tabular text-xs text-[var(--fg)]"
                   />
                 </div>
@@ -1321,7 +1322,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                   }}
                   className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] py-1 font-medium text-[var(--fg)] hover:border-[var(--accent)]"
                 >
-                  + Straße hinzufügen
+                  {t('+ Straße hinzufügen')}
                 </button>
               </div>
             </div>
@@ -1337,7 +1338,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     <span className="text-sm font-semibold text-[var(--fg)]">{n.name}</span>
                     <button
                       type="button"
-                      aria-label={`Nation ${n.name} löschen`}
+                      aria-label={t('Nation {name} löschen', { name: n.name })}
                       onClick={() =>
                         dispatch({
                           type: 'rules.update',
@@ -1350,13 +1351,13 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                     </button>
                   </div>
                   <div className="text-[var(--fg-muted)]">
-                    Völker: {n.peoples} · Klima: {n.climate}
+                    {t('Völker: {peoples} · Klima: {climate}', { peoples: n.peoples, climate: n.climate })}
                   </div>
                   <div className="text-[var(--fg-muted)]">
-                    Verbündete: {n.allies} · Rivalen: {n.rivals}
+                    {t('Verbündete: {allies} · Rivalen: {rivals}', { allies: n.allies, rivals: n.rivals })}
                   </div>
                   <div className="pt-1 text-[var(--fg)]">
-                    Untereinheiten: {n.subunits.join(' → ')}
+                    {t('Untereinheiten: {list}', { list: n.subunits.join(' → ') })}
                   </div>
                 </div>
               ))}
@@ -1365,50 +1366,50 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
             <div className="grid grid-cols-1 gap-2 rounded border border-dashed border-[var(--border-strong)] p-3 sm:grid-cols-3">
               <input
                 type="text"
-                aria-label="Name neue Nation"
+                aria-label={t('Name neue Nation')}
                 value={nationName}
                 onChange={(e) => setNationName(e.target.value)}
-                placeholder="Name der Nation / Fraktion..."
+                placeholder={t('Name der Nation / Fraktion...')}
                 className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <input
                 type="text"
-                aria-label="Völker"
+                aria-label={t('Völker')}
                 value={nationPeoples}
                 onChange={(e) => setNationPeoples(e.target.value)}
-                placeholder="Völker (z.B. Küstenmenschen)"
+                placeholder={t('Völker (z.B. Küstenmenschen)')}
                 className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <input
                 type="text"
-                aria-label="Klima"
+                aria-label={t('Klima')}
                 value={nationClimate}
                 onChange={(e) => setNationClimate(e.target.value)}
-                placeholder="Klima (z.B. Gemäßigt)"
+                placeholder={t('Klima (z.B. Gemäßigt)')}
                 className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <input
                 type="text"
-                aria-label="Verbündete"
+                aria-label={t('Verbündete')}
                 value={nationAllies}
                 onChange={(e) => setNationAllies(e.target.value)}
-                placeholder="Verbündete"
+                placeholder={t('Verbündete')}
                 className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <input
                 type="text"
-                aria-label="Rivalen"
+                aria-label={t('Rivalen')}
                 value={nationRivals}
                 onChange={(e) => setNationRivals(e.target.value)}
-                placeholder="Rivalen"
+                placeholder={t('Rivalen')}
                 className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <input
                 type="text"
-                aria-label="Untereinheiten"
+                aria-label={t('Untereinheiten')}
                 value={nationSubunits}
                 onChange={(e) => setNationSubunits(e.target.value)}
-                placeholder="Regionen (kommagetrennt)"
+                placeholder={t('Regionen (kommagetrennt)')}
                 className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <button
@@ -1444,7 +1445,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 }}
                 className="sm:col-span-3 rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] py-1.5 font-semibold text-[var(--fg)] hover:border-[var(--accent)]"
               >
-                + Nation / Region hinzufügen
+                {t('+ Nation / Region hinzufügen')}
               </button>
             </div>
           </div>
@@ -1453,7 +1454,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
         {adapterTab === 'custom' && (
           <div className="space-y-3 text-xs">
             <p className="text-[var(--fg-muted)]">
-              Definiere beliebige Zusatzattribute für deine Kampagne (z. B. Ruf, Wahnsinn, Munition, Cyberware) — sowohl du als auch angebundene LLMs können diese Felder direkt auslesen und fortschreiben.
+              {t('Definiere beliebige Zusatzattribute für deine Kampagne (z. B. Ruf, Wahnsinn, Munition, Cyberware) — sowohl du als auch angebundene LLMs können diese Felder direkt auslesen und fortschreiben.')}
             </p>
             <div className="flex flex-wrap gap-2">
               {state.rules.customFields.map((cf) => (
@@ -1485,14 +1486,14 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 type="text"
                 value={cfKey}
                 onChange={(e) => setCfKey(e.target.value)}
-                placeholder="Schlüssel (z.B. sanity)"
+                placeholder={t('Schlüssel (z.B. sanity)')}
                 className="w-1/3 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 font-mono-tabular text-xs text-[var(--fg)]"
               />
               <input
                 type="text"
                 value={cfLabel}
                 onChange={(e) => setCfLabel(e.target.value)}
-                placeholder="Anzeigename (z.B. Verstand)"
+                placeholder={t('Anzeigename (z.B. Verstand)')}
                 className="flex-1 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <button
@@ -1513,7 +1514,7 @@ export function MissionsRulesTab({ state, dispatch }: MissionsRulesTabProps) {
                 }}
                 className="rounded bg-[var(--accent)] px-3 py-1.5 font-semibold text-[var(--accent-fg)]"
               >
-                Ergänzen
+                {t('Ergänzen')}
               </button>
             </div>
           </div>

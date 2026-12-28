@@ -18,6 +18,7 @@ import type { MixerMediaItem, SessionState, StateAction } from '../../shared/typ
 import { createId } from '../../shared/engine';
 import { audioEngine } from '../../utils/audioEngine';
 import { fetchJson } from '../../utils/api';
+import { t, msg, tx } from '../../i18n';
 
 interface MixerWidgetsTabProps {
   state: SessionState;
@@ -30,7 +31,7 @@ interface MixerWidgetsTabProps {
 const PYTHON_TEMPLATES: Array<{ id: string; label: string; title: string; code: string }> = [
   {
     id: 'party_hp',
-    label: 'Gruppen-Status (SVG)',
+    label: msg('Gruppen-Status (SVG)'),
     title: 'Gruppen-Vitalität (Python SVG)',
     code: `import html
 
@@ -65,7 +66,7 @@ OUTPUT_SVG = f'''<svg viewBox="0 0 680 {height}" xmlns="http://www.w3.org/2000/s
   },
   {
     id: 'tactical_radar',
-    label: 'Karten-Radar (SVG)',
+    label: msg('Karten-Radar (SVG)'),
     title: 'Positions-Radar (Python SVG)',
     code: `import html
 
@@ -98,7 +99,7 @@ OUTPUT_SVG = f'''<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg" s
   },
   {
     id: 'weapon_table',
-    label: 'Waffen-Vergleich (HTML)',
+    label: msg('Waffen-Vergleich (HTML)'),
     title: 'Waffen- & Schadensmatrix (Python)',
     code: `import html
 
@@ -175,11 +176,11 @@ export function MixerWidgetsTab({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: widgetPrompt.trim() }),
       });
-      if (!res.ok || !res.data?.widget) throw new Error(res.error || 'Widget-Generierung fehlgeschlagen');
-      setWidgetNotice(`Visualisierung „${res.data.widget.title}“ erstellt und bereitgestellt.`);
+      if (!res.ok || !res.data?.widget) throw new Error(res.error || t('Widget-Generierung fehlgeschlagen'));
+      setWidgetNotice(t('Visualisierung „{title}“ erstellt und bereitgestellt.', { title: res.data.widget.title }));
       setWidgetPrompt('');
     } catch (err) {
-      setWidgetNotice(err instanceof Error ? err.message : 'Fehler bei Visualisierung');
+      setWidgetNotice(err instanceof Error ? err.message : t('Fehler bei Visualisierung'));
     } finally {
       setWidgetBusy(false);
     }
@@ -204,9 +205,9 @@ export function MixerWidgetsTab({
       setManualTitle('');
       setManualCode('');
       setShowManualWidget(false);
-      setWidgetNotice(`Widget „${res.data.widget.title}“ auf die Spielerbühne geschaltet.`);
+      setWidgetNotice(t('Widget „{title}“ auf die Spielerbühne geschaltet.', { title: res.data.widget.title }));
     } else {
-      setWidgetNotice(res.error || 'Widget konnte nicht gespeichert werden.');
+      setWidgetNotice(res.error || t('Widget konnte nicht gespeichert werden.'));
     }
   }
 
@@ -234,16 +235,16 @@ export function MixerWidgetsTab({
         }),
       });
       if (!res.ok || !res.data?.ok) {
-        throw new Error(res.error || 'Python-Ausführung fehlgeschlagen.');
+        throw new Error(res.error || t('Python-Ausführung fehlgeschlagen.'));
       }
       setPythonStatus({
         ok: true,
-        text: `„${res.data.widget?.title ?? pythonTitle}“ (${res.data.kind?.toUpperCase()}) in ${res.data.durationMs ?? 0} ms erstellt & auf Spielerbühne geschaltet.`,
+        text: t('„{title}“ ({kind}) in {ms} ms erstellt & auf Spielerbühne geschaltet.', { title: res.data.widget?.title ?? pythonTitle, kind: res.data.kind?.toUpperCase() ?? '', ms: res.data.durationMs ?? 0 }),
       });
     } catch (err) {
       setPythonStatus({
         ok: false,
-        text: err instanceof Error ? err.message : 'Python-Skript abgelehnt.',
+        text: err instanceof Error ? err.message : t('Python-Skript abgelehnt.'),
       });
     } finally {
       setPythonBusy(false);
@@ -301,13 +302,15 @@ export function MixerWidgetsTab({
           }),
         });
         if (!res.ok || !res.data?.mediaItem) {
-          throw new Error(res.error || 'Audio-Upload fehlgeschlagen.');
+          throw new Error(res.error || t('Audio-Upload fehlgeschlagen.'));
         }
         setAudioUploadNotice(
-          `Audiodatei „${res.data.mediaItem.name}“ als ${audioUploadKind === 'sfx' ? 'Soundeffekt' : 'Ambient-Loop'} hochgeladen & ins Mischpult gelegt.`
+          audioUploadKind === 'sfx'
+ ? t('Audiodatei „{name}“ als Soundeffekt hochgeladen & ins Mischpult gelegt.', { name: res.data.mediaItem.name })
+ : t('Audiodatei „{name}“ als Ambient-Loop hochgeladen & ins Mischpult gelegt.', { name: res.data.mediaItem.name })
         );
       } catch (err) {
-        setAudioUploadNotice(err instanceof Error ? err.message : 'Upload fehlgeschlagen.');
+        setAudioUploadNotice(err instanceof Error ? err.message : t('Upload fehlgeschlagen.'));
       } finally {
         setAudioUploadBusy(false);
       }
@@ -339,15 +342,15 @@ export function MixerWidgetsTab({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
           <div>
             <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-              Live-Mischpult für den Spieleabend
+              {t('Live-Mischpult für den Spieleabend')}
             </h2>
             <p className="text-xs text-[var(--fg-muted)]">
-              Ein Klick löst Szenenbild, Crossfade-Atmosphäre (MP3/WAV oder Synth), Soundeffekt oder Lichteffekt auf Regiepult &amp; Bühne aus.
+              {t('Ein Klick löst Szenenbild, Crossfade-Atmosphäre (MP3/WAV oder Synth), Soundeffekt oder Lichteffekt auf Regiepult & Bühne aus.')}
             </p>
           </div>
           <div className="flex items-center gap-4 text-xs text-[var(--fg-muted)]">
             <label className="flex items-center gap-2">
-              <span>Ambience</span>
+              <span>{t('Ambience')}</span>
               <input
                 type="range"
                 min={0}
@@ -419,16 +422,16 @@ export function MixerWidgetsTab({
                       {item.kind === 'light' && <Flame className="h-3.5 w-3.5 text-red-400" />}
                       <span>
                         {item.kind === 'image'
-                          ? 'Szenenbild'
+                          ? t('Szenenbild')
                           : item.kind === 'ambient'
                             ? item.src
-                              ? 'Audio-Loop (Datei)'
-                              : 'Hintergrund-Loop (Synth)'
+                              ? t('Audio-Loop (Datei)')
+                              : t('Hintergrund-Loop (Synth)')
                             : item.kind === 'sfx'
                               ? item.src
-                                ? 'SFX (Audiodatei)'
-                                : 'Einmal-Sound (Synth)'
-                              : 'Lichteffekt'}
+                                ? t('SFX (Audiodatei)')
+                                : t('Einmal-Sound (Synth)')
+                              : t('Lichteffekt')}
                       </span>
                     </div>
                     <div className="mt-0.5 text-sm font-semibold text-[var(--fg)] hover:text-[var(--accent)]">
@@ -437,7 +440,7 @@ export function MixerWidgetsTab({
                   </button>
                   <button
                     type="button"
-                    aria-label={`${item.name} aus aktivem Mischpult entfernen`}
+                    aria-label={t('{name} aus aktivem Mischpult entfernen', { name: item.name })}
                     onClick={() => dispatch({ type: 'media.toggleActive', mediaId: item.id })}
                     className="rounded p-1 text-[var(--fg-subtle)] hover:text-[var(--fg)]"
                   >
@@ -455,10 +458,10 @@ export function MixerWidgetsTab({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
           <div>
             <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-              Visualisierungs-Bühne (KI- &amp; Lokale Python-Sandbox)
+              {t('Visualisierungs-Bühne (KI- & Lokale Python-Sandbox)')}
             </h2>
             <p className="text-xs text-[var(--fg-muted)]">
-              Führe Python-3-Skripte direkt im Server (mit Live-SESSION-Daten) aus, nutze KI-Widgets oder füge eigenes HTML/SVG ein.
+              {t('Führe Python-3-Skripte direkt im Server (mit Live-SESSION-Daten) aus, nutze KI-Widgets oder füge eigenes HTML/SVG ein.')}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -472,7 +475,7 @@ export function MixerWidgetsTab({
               }`}
             >
               <Terminal className="h-3.5 w-3.5" />
-              Python-Studio
+              {t('Python-Studio')}
             </button>
             <button
               type="button"
@@ -494,7 +497,7 @@ export function MixerWidgetsTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fg)]">
                 <Terminal className="h-4 w-4 text-[var(--accent)]" />
-                Lokaler Python-Visualisierungs-Runner (Opt-in · lesender SESSION-Zugriff)
+                {t('Lokaler Python-Visualisierungs-Runner (Opt-in · lesender SESSION-Zugriff)')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {PYTHON_TEMPLATES.map((tpl) => (
@@ -508,7 +511,7 @@ export function MixerWidgetsTab({
                     }}
                     className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-medium text-[var(--fg-muted)] hover:border-[var(--accent)] hover:text-[var(--fg)]"
                   >
-                    Vorlage: {tpl.label}
+                    {t('Vorlage: {label}', { label: t(tpl.label) })}
                   </button>
                 ))}
               </div>
@@ -516,18 +519,19 @@ export function MixerWidgetsTab({
 
             {!pythonRunnerEnabled && (
               <div className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                Standardmäßig deaktiviert (HTTP 403): Python-Skripte laufen mit Rechten des Serverkontos ohne OS-Sandbox. Für vertrauenswürdige Spielleiter-Umgebungen mit{' '}
-                <code className="font-mono-tabular">RPX_ENABLE_PYTHON_RUNNER=1</code> aktivieren (HTML/SVG-Editor bleibt jederzeit direkt nutzbar).
+                {tx('Standardmäßig deaktiviert (HTTP 403): Python-Skripte laufen mit Rechten des Serverkontos ohne OS-Sandbox. Für vertrauenswürdige Spielleiter-Umgebungen mit {variable} aktivieren (HTML/SVG-Editor bleibt jederzeit direkt nutzbar).', {
+                  variable: <code className="font-mono-tabular">RPX_ENABLE_PYTHON_RUNNER=1</code>,
+                })}
               </div>
             )}
 
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="text"
-                aria-label="Titel des Python-Widgets"
+                aria-label={t('Titel des Python-Widgets')}
                 value={pythonTitle}
                 onChange={(e) => setPythonTitle(e.target.value)}
-                placeholder="Titel der Python-Visualisierung"
+                placeholder={t('Titel der Python-Visualisierung')}
                 className="flex-1 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--fg)]"
               />
               <button
@@ -536,13 +540,13 @@ export function MixerWidgetsTab({
                 className="flex items-center justify-center gap-1.5 rounded bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50 whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5" />
-                {pythonBusy ? 'Führe aus...' : 'Python ausführen & auf Bühne'}
+                {pythonBusy ? t('Führe aus...') : t('Python ausführen & auf Bühne')}
               </button>
             </div>
 
             <textarea
               rows={8}
-              aria-label="Python-Code für Visualisierung"
+              aria-label={t('Python-Code für Visualisierung')}
               value={pythonCode}
               onChange={(e) => setPythonCode(e.target.value)}
               spellCheck={false}
@@ -557,7 +561,7 @@ export function MixerWidgetsTab({
                     : 'border-red-500/40 bg-red-500/10 text-red-200'
                 }`}
               >
-                {pythonStatus.text}
+                {t(pythonStatus.text)}
               </div>
             )}
           </form>
@@ -565,17 +569,17 @@ export function MixerWidgetsTab({
 
         {aiOffline && (
           <div className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-            Offline-Modus aktiv: HTML/SVG-Editor, Web-Audio-Synth und eigene MP3/WAV-Uploads arbeiten lokal ohne GEMINI_API_KEY (Python-Runner optional per RPX_ENABLE_PYTHON_RUNNER=1).
+            {t('Offline-Modus aktiv: HTML/SVG-Editor, Web-Audio-Synth und eigene MP3/WAV-Uploads arbeiten lokal ohne GEMINI_API_KEY (Python-Runner optional per RPX_ENABLE_PYTHON_RUNNER=1).')}
           </div>
         )}
 
         <form onSubmit={handleGenerateAiWidget} className="flex flex-col gap-2 sm:flex-row">
           <input
             type="text"
-            aria-label="Visualisierung beschreiben"
+            aria-label={t('Visualisierung beschreiben')}
             value={widgetPrompt}
             onChange={(e) => setWidgetPrompt(e.target.value)}
-            placeholder="z.B. Erstelle eine geheimnisvolle Alchemie-Rätseltafel mit 4 Symbolen für die Spieler..."
+            placeholder={t('z.B. Erstelle eine geheimnisvolle Alchemie-Rätseltafel mit 4 Symbolen für die Spieler...')}
             className="flex-1 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
           />
           <button
@@ -584,7 +588,7 @@ export function MixerWidgetsTab({
             className="flex items-center justify-center gap-1.5 rounded border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-4 py-2 text-xs font-semibold text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50 whitespace-nowrap"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {widgetBusy ? 'Generiere...' : 'KI-Visualisierung erzeugen'}
+            {widgetBusy ? t('Generiere...') : t('KI-Visualisierung erzeugen')}
           </button>
         </form>
 
@@ -595,7 +599,7 @@ export function MixerWidgetsTab({
                 type="text"
                 value={manualTitle}
                 onChange={(e) => setManualTitle(e.target.value)}
-                placeholder="Titel der Visualisierung"
+                placeholder={t('Titel der Visualisierung')}
                 className="flex-1 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <select
@@ -611,7 +615,7 @@ export function MixerWidgetsTab({
               rows={4}
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
-              placeholder="<svg viewBox='0 0 600 300'>...</svg> oder HTML-Dokument"
+              placeholder={t('<svg viewBox=\'0 0 600 300\'>...</svg> oder HTML-Dokument')}
               className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface)] p-2.5 font-mono-tabular text-xs text-[var(--fg)]"
             />
             <div className="flex justify-end gap-2">
@@ -620,13 +624,13 @@ export function MixerWidgetsTab({
                 onClick={() => setShowManualWidget(false)}
                 className="rounded border border-[var(--border)] px-3 py-1 text-xs text-[var(--fg-muted)]"
               >
-                Abbrechen
+                {t('Abbrechen')}
               </button>
               <button
                 type="submit"
                 className="rounded bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[var(--accent-fg)]"
               >
-                Auf Bühne schalten
+                {t('Auf Bühne schalten')}
               </button>
             </div>
           </form>
@@ -634,7 +638,7 @@ export function MixerWidgetsTab({
 
         {widgetNotice && (
           <div className="rounded border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--fg)]">
-            {widgetNotice}
+            {t(widgetNotice)}
           </div>
         )}
 
@@ -657,7 +661,7 @@ export function MixerWidgetsTab({
                     </span>
                     <button
                       type="button"
-                      aria-label={`Widget ${w.title} löschen`}
+                      aria-label={t('Widget {title} löschen', { title: w.title })}
                       onClick={() => dispatch({ type: 'widget.delete', widgetId: w.id })}
                       className="text-[var(--fg-subtle)] hover:text-red-400"
                     >
@@ -673,7 +677,7 @@ export function MixerWidgetsTab({
                   className="mt-3 flex w-full items-center justify-center gap-1.5 rounded border border-[var(--border-strong)] bg-[var(--surface)] py-1.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   <MonitorPlay className="h-3.5 w-3.5" />
-                  {isLive ? 'Aktiv auf Spielerbühne' : 'Auf Spielerbühne zeigen'}
+                  {isLive ? t('Aktiv auf Spielerbühne') : t('Auf Spielerbühne zeigen')}
                 </button>
               </div>
             );
@@ -686,25 +690,25 @@ export function MixerWidgetsTab({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
           <div>
             <h3 className="font-display text-base font-semibold text-[var(--fg)]">
-              Medien-Album &amp; Datei-Upload (Bilder &amp; Audio)
+              {t('Medien-Album & Datei-Upload (Bilder & Audio)')}
             </h3>
             <p className="text-xs text-[var(--fg-muted)]">
-              Lade eigene MP3-, WAV-, OGG- oder WebM-Audiodateien als Ambient-Loop oder SFX hoch und verwalte dein Abend-Mischpult.
+              {t('Lade eigene MP3-, WAV-, OGG- oder WebM-Audiodateien als Ambient-Loop oder SFX hoch und verwalte dein Abend-Mischpult.')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Audio-Typ für Upload"
+              aria-label={t('Audio-Typ für Upload')}
               value={audioUploadKind}
               onChange={(e) => setAudioUploadKind(e.target.value as 'ambient' | 'sfx')}
               className="rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
             >
-              <option value="ambient">Als Ambient-Loop</option>
-              <option value="sfx">Als Soundeffekt (SFX)</option>
+              <option value="ambient">{t('Als Ambient-Loop')}</option>
+              <option value="sfx">{t('Als Soundeffekt (SFX)')}</option>
             </select>
             <label className="flex cursor-pointer items-center gap-1.5 rounded bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]">
               <Music className="h-3.5 w-3.5" />
-              {audioUploadBusy ? 'Lädt hoch...' : 'Audio hochladen (MP3/WAV)'}
+              {audioUploadBusy ? t('Lädt hoch...') : t('Audio hochladen (MP3/WAV)')}
               <input
                 type="file"
                 accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,.mp3,.wav,.ogg,.webm,.m4a"
@@ -715,7 +719,7 @@ export function MixerWidgetsTab({
             </label>
             <label className="flex cursor-pointer items-center gap-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)]">
               <Upload className="h-3.5 w-3.5" />
-              Bild importieren
+              {t('Bild importieren')}
               <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
             </label>
           </div>
@@ -723,18 +727,18 @@ export function MixerWidgetsTab({
 
         {audioUploadNotice && (
           <div className="rounded border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--fg)]">
-            {audioUploadNotice}
+            {t(audioUploadNotice)}
           </div>
         )}
 
         <div className="flex flex-wrap gap-1">
           {(
             [
-              ['all', 'Alle'],
-              ['image', 'Bilder'],
-              ['ambient', 'Atmosphären'],
-              ['sfx', 'Soundeffekte'],
-              ['light', 'Lichteffekte'],
+              ['all', msg('Alle')],
+              ['image', msg('Bilder')],
+              ['ambient', msg('Atmosphären')],
+              ['sfx', msg('Soundeffekte')],
+              ['light', msg('Lichteffekte')],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -747,7 +751,7 @@ export function MixerWidgetsTab({
                   : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--fg-muted)]'
               }`}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -759,7 +763,7 @@ export function MixerWidgetsTab({
                 <span className="font-semibold text-[var(--fg)]">{item.name}</span>
                 {(item.kind === 'ambient' || item.kind === 'sfx') && (
                   <span className="ml-2 rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] text-[var(--fg-muted)]">
-                    {item.src ? 'Audiodatei' : 'Synth'}
+                    {item.src ? t('Audiodatei') : 'Synth'}
                   </span>
                 )}
                 <span className="ml-2 text-[var(--fg-muted)]">{item.tags.join(' · ')}</span>
@@ -771,7 +775,7 @@ export function MixerWidgetsTab({
                     onClick={() => triggerBoardItem(item)}
                     className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[11px] text-[var(--fg-muted)] hover:border-[var(--accent)] hover:text-[var(--fg)]"
                   >
-                    Abspielen
+                    {t('Abspielen')}
                   </button>
                 )}
                 <button
@@ -784,11 +788,11 @@ export function MixerWidgetsTab({
                   }`}
                 >
                   <Plus className="h-3 w-3" />
-                  {item.inActiveBoard ? 'Im Mischpult' : 'Ins Mischpult'}
+                  {item.inActiveBoard ? t('Im Mischpult') : t('Ins Mischpult')}
                 </button>
                 <button
                   type="button"
-                  aria-label={`${item.name} dauerhaft aus Album löschen`}
+                  aria-label={t('{name} dauerhaft aus Album löschen', { name: item.name })}
                   onClick={() => dispatch({ type: 'media.delete', mediaId: item.id })}
                   className="rounded p-1 text-[var(--fg-subtle)] hover:text-red-400"
                 >

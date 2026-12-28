@@ -3,6 +3,7 @@ import { Volume2, VolumeX, ArrowLeft } from 'lucide-react';
 import { useSessionSync } from '../hooks/useSessionSync';
 import { StageRenderer } from '../components/StageRenderer';
 import { audioEngine } from '../utils/audioEngine';
+import { t } from '../i18n';
 
 interface StagePageProps {
   onNavigate: (path: string) => void;
@@ -45,7 +46,7 @@ export function StagePage({ onNavigate }: StagePageProps) {
   if (!state) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-[#080a0e] text-sm text-[var(--fg-muted)]">
-        {error ? `Verbindungsfehler: ${error}` : 'Synchronisiere Spieler-Bühne...'}
+        {error ? t('Verbindungsfehler: {error}', { error: t(error) }) : t('Synchronisiere Spieler-Bühne...')}
       </div>
     );
   }
@@ -64,7 +65,7 @@ export function StagePage({ onNavigate }: StagePageProps) {
       <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2 opacity-30 transition-opacity hover:opacity-100 focus-within:opacity-100">
         <button
           type="button"
-          aria-label={audioEnabled ? 'Bühnen-Audio stumm schalten' : 'Bühnen-Audio aktivieren'}
+          aria-label={audioEnabled ? t('Bühnen-Audio stumm schalten') : t('Bühnen-Audio aktivieren')}
           onClick={() => {
             const next = !audioEnabled;
             setAudioEnabled(next);
@@ -85,7 +86,7 @@ export function StagePage({ onNavigate }: StagePageProps) {
           className="flex h-9 items-center gap-1.5 rounded-md border border-white/20 bg-black/75 px-3 text-xs font-medium text-white backdrop-blur-sm hover:border-[var(--accent)] whitespace-nowrap"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Regiepult
+          {t('Regiepult')}
         </button>
       </div>
     </main>

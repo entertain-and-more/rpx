@@ -23,6 +23,7 @@ import { StageRenderer } from '../StageRenderer';
 import { audioEngine } from '../../utils/audioEngine';
 import { fetchJson } from '../../utils/api';
 import { LiveListeningPanel } from './LiveListeningPanel';
+import { t, msg, locale } from '../../i18n';
 
 interface DirectorTabProps {
   state: SessionState;
@@ -33,12 +34,12 @@ interface DirectorTabProps {
 }
 
 const ROLE_STYLES: Record<ChatRole, { label: string; nameClass: string; bodyClass: string }> = {
-  gm: { label: 'Spielleiter', nameClass: 'text-red-400', bodyClass: 'text-[var(--fg)]' },
-  world: { label: 'Weltdesigner', nameClass: 'text-emerald-400', bodyClass: 'text-sky-200' },
-  npc: { label: 'Rolle', nameClass: 'text-amber-300', bodyClass: 'text-[var(--fg)]' },
-  player: { label: 'Spieler', nameClass: 'text-[var(--fg)]', bodyClass: 'text-[var(--fg)]' },
-  system: { label: 'System', nameClass: 'text-sky-400', bodyClass: 'text-sky-300/90' },
-  whisper: { label: 'Flüstern', nameClass: 'text-violet-300', bodyClass: 'text-violet-200/90' },
+  gm: { label: msg('Spielleiter'), nameClass: 'text-red-400', bodyClass: 'text-[var(--fg)]' },
+  world: { label: msg('Weltdesigner'), nameClass: 'text-emerald-400', bodyClass: 'text-sky-200' },
+  npc: { label: msg('Rolle'), nameClass: 'text-amber-300', bodyClass: 'text-[var(--fg)]' },
+  player: { label: msg('Spieler'), nameClass: 'text-[var(--fg)]', bodyClass: 'text-[var(--fg)]' },
+  system: { label: msg('System'), nameClass: 'text-sky-400', bodyClass: 'text-sky-300/90' },
+  whisper: { label: msg('Flüstern'), nameClass: 'text-violet-300', bodyClass: 'text-violet-200/90' },
 };
 
 export function DirectorTab({
@@ -107,7 +108,7 @@ export function DirectorTab({
         body: JSON.stringify({ agent, instruction, characterId: charId }),
       });
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'KI-Agent nicht erreichbar');
+        throw new Error(res.error || t('KI-Agent nicht erreichbar'));
       }
       if (res.data.appliedTools?.length) {
         setAiNotice(`Werkzeuge ausgeführt: ${res.data.appliedTools.join(', ')}`);
@@ -131,7 +132,7 @@ export function DirectorTab({
         }
       }
     } catch (err) {
-      setAiNotice(err instanceof Error ? err.message : 'Fehler bei KI-Aufruf');
+      setAiNotice(err instanceof Error ? err.message : t('Fehler bei KI-Aufruf'));
     } finally {
       setAiBusy(null);
     }
@@ -172,7 +173,7 @@ export function DirectorTab({
                 text: res.data.text,
               });
             } else {
-              setAiNotice(res.error || 'Keine Sprache erkannt.');
+              setAiNotice(res.error || t('Keine Sprache erkannt.'));
             }
           } finally {
             setAiBusy(null);
@@ -184,7 +185,7 @@ export function DirectorTab({
       recorder.start();
       setRecording(true);
     } catch {
-      setAiNotice('Mikrofonzugriff im Browser nicht verfügbar oder blockiert.');
+      setAiNotice(t('Mikrofonzugriff im Browser nicht verfügbar oder blockiert.'));
     }
   }
 
@@ -242,7 +243,7 @@ export function DirectorTab({
       {/* Workspace Customization Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[var(--fg-muted)]">Arbeitsfläche:</span>
+          <span className="text-xs font-medium text-[var(--fg-muted)]">{t('Arbeitsfläche:')}</span>
           <div className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)] p-0.5">
             {(['story', 'combat', 'worldbuild'] as const).map((preset) => (
               <button
@@ -255,7 +256,7 @@ export function DirectorTab({
                     : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
                 }`}
               >
-                {preset === 'story' ? 'Story-Regie' : preset === 'combat' ? 'Kampf & Runden' : 'Weltenbau'}
+                {preset === 'story' ? t('Story-Regie') : preset === 'combat' ? t('Kampf & Runden') : t('Weltenbau')}
               </button>
             ))}
           </div>
@@ -268,7 +269,7 @@ export function DirectorTab({
                 onChange={(e) => dispatch({ type: 'layout.update', patch: { showStagePreview: e.target.checked } })}
                 className="accent-[var(--accent)]"
               />
-              Bühne
+              {t('Bühne')}
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
@@ -277,7 +278,7 @@ export function DirectorTab({
                 onChange={(e) => dispatch({ type: 'layout.update', patch: { showTurnBar: e.target.checked } })}
                 className="accent-[var(--accent)]"
               />
-              Runden
+              {t('Runden')}
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
@@ -286,7 +287,7 @@ export function DirectorTab({
                 onChange={(e) => dispatch({ type: 'layout.update', patch: { showQuickMixer: e.target.checked } })}
                 className="accent-[var(--accent)]"
               />
-              Schnell-Pult
+              {t('Schnell-Pult')}
             </label>
           </div>
         </div>
@@ -299,7 +300,7 @@ export function DirectorTab({
               className="flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] transition-colors whitespace-nowrap shrink-0"
             >
               <Play className="h-3.5 w-3.5" />
-              Spiel starten
+              {t('Spiel starten')}
             </button>
           </div>
         )}
@@ -314,7 +315,7 @@ export function DirectorTab({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 text-xs">
               <span className="font-display text-sm font-semibold text-[var(--fg)]">
-                Aktive Runde & Figuren
+                {t('Aktive Runde & Figuren')}
               </span>
               <span className="text-[var(--fg-muted)]">·</span>
               <button
@@ -326,7 +327,7 @@ export function DirectorTab({
                     : 'border-[var(--border-strong)] text-[var(--fg-muted)] hover:text-[var(--fg)]'
                 }`}
               >
-                {state.turns.enabled ? `Rundenmodus (Runde ${state.turns.round})` : 'Freier Modus'}
+                {state.turns.enabled ? t('Rundenmodus (Runde {n})', { n: state.turns.round }) : t('Freier Modus')}
               </button>
               {state.turns.enabled && (
                 <>
@@ -336,7 +337,7 @@ export function DirectorTab({
                     className="flex items-center gap-1 rounded bg-[var(--accent)] px-2.5 py-1 font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] whitespace-nowrap shrink-0"
                   >
                     <SkipForward className="h-3.5 w-3.5" />
-                    Zug beenden
+                    {t('Zug beenden')}
                   </button>
                   <label className="flex items-center gap-1.5 text-[var(--fg-muted)]">
                     <input
@@ -351,13 +352,13 @@ export function DirectorTab({
                       }
                       className="accent-[var(--accent)]"
                     />
-                    Aktionslimit ({state.turns.actionsUsed}/{state.turns.actionLimit})
+                    {t('Aktionslimit ({used}/{limit})', { used: state.turns.actionsUsed, limit: state.turns.actionLimit })}
                   </label>
                 </>
               )}
             </div>
             <span className="text-xs text-[var(--fg-subtle)]">
-              Doppelklick auf Figur öffnet Inventar
+              {t('Doppelklick auf Figur öffnet Inventar')}
             </span>
           </div>
 
@@ -426,10 +427,10 @@ export function DirectorTab({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
             <div>
               <h2 className="font-display text-base font-semibold text-[var(--fg)]">
-                Hauptverlauf & Multi-Agenten-Regie
+                {t('Hauptverlauf & Multi-Agenten-Regie')}
               </h2>
               <div className="text-xs text-[var(--fg-muted)]">
-                Spielleiter: {state.agents.gmMode === 'ai' ? 'Eingebaute KI' : state.agents.gmMode === 'human' ? `${state.agents.humanGmName} (+ Interaktions-Modul)` : 'Externer Agent'}
+                {t('Spielleiter: {name}', { name: state.agents.gmMode === 'ai' ? t('Eingebaute KI') : state.agents.gmMode === 'human' ? t('{name} (+ Interaktions-Modul)', { name: state.agents.humanGmName }) : t('Externer Agent') })}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -443,10 +444,10 @@ export function DirectorTab({
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 {aiBusy === 'gm'
-                  ? 'Denkt...'
+                  ? t('Denkt...')
                   : state.agents.gmMode === 'human'
-                    ? 'Interaktions-Modul'
-                    : 'Spielleiter-KI'}
+                    ? t('Interaktions-Modul')
+                    : t('Spielleiter-KI')}
               </button>
               <button
                 type="button"
@@ -456,7 +457,7 @@ export function DirectorTab({
                 }
                 className="rounded-md border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg)] hover:bg-[var(--surface-elevated)] disabled:opacity-50 whitespace-nowrap shrink-0"
               >
-                {aiBusy === 'world' ? 'Lädt...' : 'Weltdesigner'}
+                {aiBusy === 'world' ? t('Lädt...') : t('Weltdesigner')}
               </button>
               <button
                 type="button"
@@ -466,14 +467,14 @@ export function DirectorTab({
                 }
                 className="rounded-md border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg)] hover:bg-[var(--surface-elevated)] disabled:opacity-50 whitespace-nowrap shrink-0"
               >
-                {aiBusy === 'npc' ? 'Spricht...' : 'Einzelrollen-KI'}
+                {aiBusy === 'npc' ? t('Spricht...') : t('Einzelrollen-KI')}
               </button>
             </div>
           </div>
 
           {/* Impulse Prompt Buttons */}
           <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border)] bg-[var(--bg)]/50 px-4 py-2">
-            <span className="mr-1 text-xs text-[var(--fg-subtle)]">KI-Impulse:</span>
+            <span className="mr-1 text-xs text-[var(--fg-subtle)]">{t('KI-Impulse:')}</span>
             {state.agents.impulses.map((imp) => (
               <button
                 key={imp.id}
@@ -494,7 +495,7 @@ export function DirectorTab({
 
           {aiNotice && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--accent-soft)] px-4 py-2 text-xs text-[var(--fg)]">
-              <span>{aiNotice}</span>
+              <span>{t(aiNotice)}</span>
               <div className="flex items-center gap-2">
                 {aiOffline && onOpenAgents && (
                   <button
@@ -502,12 +503,12 @@ export function DirectorTab({
                     onClick={onOpenAgents}
                     className="font-medium text-[var(--accent)] underline"
                   >
-                    Copy-Paste-Prompt öffnen
+                    {t('Copy-Paste-Prompt öffnen')}
                   </button>
                 )}
                 <button
                   type="button"
-                  aria-label="Hinweis schließen"
+                  aria-label={t('Hinweis schließen')}
                   onClick={() => setAiNotice(null)}
                   className="text-[var(--fg-muted)] hover:text-[var(--fg)]"
                 >
@@ -520,7 +521,7 @@ export function DirectorTab({
           {!aiNotice && aiOffline && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-amber-500/10 px-4 py-1.5 text-[11px] text-amber-200">
               <span>
-                Offline-Modus aktiv (ohne GEMINI_API_KEY): Tisch-Chat, Würfel, Bühne, HTML/SVG-Widgets &amp; Audio laufen lokal.
+                {t('Offline-Modus aktiv (ohne GEMINI_API_KEY): Tisch-Chat, Würfel, Bühne, HTML/SVG-Widgets & Audio laufen lokal.')}
               </span>
               {onOpenAgents && (
                 <button
@@ -528,7 +529,7 @@ export function DirectorTab({
                   onClick={onOpenAgents}
                   className="font-medium text-amber-100 underline whitespace-nowrap"
                 >
-                  Copy-Paste-Prompt
+                  {t('Copy-Paste-Prompt')}
                 </button>
               )}
             </div>
@@ -541,7 +542,7 @@ export function DirectorTab({
           >
             {state.chat.map((msg) => {
               const style = ROLE_STYLES[msg.role] ?? ROLE_STYLES.system;
-              const time = new Date(msg.timestamp).toLocaleTimeString('de-DE', {
+              const time = new Date(msg.timestamp).toLocaleTimeString(locale(), {
                 hour: '2-digit',
                 minute: '2-digit',
               });
@@ -556,7 +557,7 @@ export function DirectorTab({
                         {msg.speaker}
                       </span>
                       <span className="text-[var(--fg-subtle)]">·</span>
-                      <span className="text-[var(--fg-subtle)]">{style.label}</span>
+                      <span className="text-[var(--fg-subtle)]">{t(style.label)}</span>
                     </div>
                     <span className="font-mono-tabular text-[11px] text-[var(--fg-subtle)]">
                       {time}
@@ -592,7 +593,7 @@ export function DirectorTab({
                     : 'border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--fg)]'
                 }`}
               >
-                Spielleiter
+                {t('Spielleiter')}
               </button>
               {activeChars.map((c) => (
                 <button
@@ -616,15 +617,18 @@ export function DirectorTab({
             <form onSubmit={handleSendChat} className="flex items-center gap-2">
               <input
                 type="text"
-                aria-label="Nachricht im Hauptchat"
+                aria-label={t('Nachricht im Hauptchat')}
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
-                placeholder={`Als ${speaker} schreiben — direkte Rede in "Anführungszeichen"...`}
+                placeholder={t('Als {speaker} schreiben — direkte Rede in "Anführungszeichen"...', {
+                  // Display only: the stored default speaker stays German.
+                  speaker: speakerRole === 'gm' && speaker === 'Spielleiter' ? t('Spielleiter') : speaker,
+                })}
                 className="min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--fg)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--accent)] focus:outline-none"
               />
               <button
                 type="button"
-                aria-label={recording ? 'Aufnahme stoppen' : 'Spracheingabe starten'}
+                aria-label={recording ? t('Aufnahme stoppen') : t('Spracheingabe starten')}
                 onClick={handleToggleRecording}
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors ${
                   recording
@@ -639,7 +643,7 @@ export function DirectorTab({
                 className="flex h-9 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] whitespace-nowrap shrink-0"
               >
                 <Send className="h-3.5 w-3.5" />
-                Senden
+                {t('Senden')}
               </button>
             </form>
           </div>
@@ -651,7 +655,7 @@ export function DirectorTab({
             <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3.5">
               <div className="mb-2.5 flex items-center justify-between gap-2">
                 <span className="font-display text-sm font-semibold text-[var(--fg)]">
-                  Live-Bühnenvorschau
+                  {t('Live-Bühnenvorschau')}
                 </span>
                 <div className="flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg)] p-0.5">
                   {(['scene', 'map', 'widget', 'item'] as const).map((m) => (
@@ -665,7 +669,7 @@ export function DirectorTab({
                           : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
                       }`}
                     >
-                      {m === 'scene' ? 'Szene' : m === 'map' ? 'Karte' : m === 'widget' ? 'Widget' : 'Item'}
+                      {m === 'scene' ? t('Szene') : m === 'map' ? t('Karte') : m === 'widget' ? 'Widget' : 'Item'}
                     </button>
                   ))}
                 </div>
@@ -685,9 +689,9 @@ export function DirectorTab({
                 <div className="flex items-center gap-1">
                   {(
                     [
-                      { id: 'day', label: 'Tag', icon: Sun },
-                      { id: 'dusk', label: 'Dämmerung', icon: Sunset },
-                      { id: 'night', label: 'Nacht', icon: Moon },
+                      { id: 'day', label: msg('Tag'), icon: Sun },
+                      { id: 'dusk', label: msg('Dämmerung'), icon: Sunset },
+                      { id: 'night', label: msg('Nacht'), icon: Moon },
                     ] as Array<{ id: DayPhase; label: string; icon: typeof Sun }>
                   ).map(({ id, label, icon: Icon }) => (
                     <button
@@ -701,7 +705,7 @@ export function DirectorTab({
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
-                      {label}
+                      {t(label)}
                     </button>
                   ))}
                 </div>
@@ -709,9 +713,9 @@ export function DirectorTab({
                 <div className="flex items-center gap-1">
                   {(
                     [
-                      { id: 'none', label: 'Klar', icon: Layers },
-                      { id: 'storm', label: 'Gewitter', icon: Zap },
-                      { id: 'torch', label: 'Fackel', icon: Flame },
+                      { id: 'none', label: msg('Klar'), icon: Layers },
+                      { id: 'storm', label: msg('Gewitter'), icon: Zap },
+                      { id: 'torch', label: msg('Fackel'), icon: Flame },
                     ] as Array<{ id: LightEffectType; label: string; icon: typeof Zap }>
                   ).map(({ id, label, icon: Icon }) => (
                     <button
@@ -728,7 +732,7 @@ export function DirectorTab({
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
-                      {label}
+                      {t(label)}
                     </button>
                   ))}
                 </div>
@@ -741,18 +745,18 @@ export function DirectorTab({
             <div className="mb-2.5 flex items-center justify-between">
               <span className="flex items-center gap-1.5 font-display text-sm font-semibold text-[var(--fg)]">
                 <Dices className="h-4 w-4 text-[var(--accent)]" />
-                Würfelprobe
+                {t('Würfelprobe')}
               </span>
               {state.stage.lastDiceRoll && (
                 <span className="font-mono-tabular text-xs text-[var(--fg-muted)]">
-                  Letzter Wurf: <strong className="text-[var(--fg)]">{state.stage.lastDiceRoll.total}</strong> ({state.stage.lastDiceRoll.expression})
+                  {t('Letzter Wurf:')} <strong className="text-[var(--fg)]">{state.stage.lastDiceRoll.total}</strong> ({state.stage.lastDiceRoll.expression})
                 </span>
               )}
             </div>
             <form onSubmit={handleDiceRoll} className="grid grid-cols-12 gap-2">
               <input
                 type="text"
-                aria-label="Würfelformel"
+                aria-label={t('Würfelformel')}
                 value={diceExpr}
                 onChange={(e) => setDiceExpr(e.target.value)}
                 placeholder="1W20+2"
@@ -760,25 +764,25 @@ export function DirectorTab({
               />
               <input
                 type="number"
-                aria-label="Erfolgsschwelle"
+                aria-label={t('Erfolgsschwelle')}
                 value={diceThreshold}
                 onChange={(e) => setDiceThreshold(e.target.value)}
-                placeholder="Schwelle"
+                placeholder={t('Schwelle')}
                 className="col-span-3 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 font-mono-tabular text-xs text-[var(--fg)]"
               />
               <input
                 type="text"
-                aria-label="Proben-Bezeichnung"
+                aria-label={t('Proben-Bezeichnung')}
                 value={diceLabel}
                 onChange={(e) => setDiceLabel(e.target.value)}
-                placeholder="Anlass..."
+                placeholder={t('Anlass...')}
                 className="col-span-4 rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
               />
               <button
                 type="submit"
                 className="col-span-2 rounded bg-[var(--accent)] px-2 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] whitespace-nowrap"
               >
-                Würfeln
+                {t('Würfeln')}
               </button>
             </form>
           </section>
@@ -789,7 +793,7 @@ export function DirectorTab({
               <div className="mb-2 flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-display text-sm font-semibold text-[var(--fg)]">
                   <Volume2 className="h-4 w-4 text-[var(--accent)]" />
-                  Schnell-Mischpult
+                  {t('Schnell-Mischpult')}
                 </span>
                 <button
                   type="button"
@@ -799,7 +803,7 @@ export function DirectorTab({
                   }}
                   className="text-xs text-[var(--fg-muted)] hover:text-[var(--fg)]"
                 >
-                  Stille
+                  {t('Stille')}
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -822,7 +826,7 @@ export function DirectorTab({
                           : 'border-[var(--border)] bg-[var(--bg)] text-[var(--fg-muted)] hover:text-[var(--fg)]'
                       }`}
                     >
-                      Loop: {amb.name}
+                      {t('Loop: {name}', { name: amb.name })}
                     </button>
                   );
                 })}
@@ -846,7 +850,7 @@ export function DirectorTab({
               <div className="mb-2 flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-display text-sm font-semibold text-[var(--fg)]">
                   <Vote className="h-4 w-4 text-[var(--accent)]" />
-                  Tisch-Abstimmung (Smartphones)
+                  {t('Tisch-Abstimmung (Smartphones)')}
                 </span>
                 <button
                   type="button"
@@ -854,7 +858,7 @@ export function DirectorTab({
                   className="flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Neue Abstimmung
+                  {t('Neue Abstimmung')}
                 </button>
               </div>
 
@@ -862,18 +866,18 @@ export function DirectorTab({
                 <form onSubmit={handleCreatePoll} className="space-y-2">
                   <input
                     type="text"
-                    aria-label="Abstimmungsfrage"
+                    aria-label={t('Abstimmungsfrage')}
                     value={pollQuestion}
                     onChange={(e) => setPollQuestion(e.target.value)}
-                    placeholder="Frage an die Spieler..."
+                    placeholder={t('Frage an die Spieler...')}
                     className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
                   />
                   <textarea
                     rows={3}
-                    aria-label="Antwortoptionen"
+                    aria-label={t('Antwortoptionen')}
                     value={pollOptionsText}
                     onChange={(e) => setPollOptionsText(e.target.value)}
-                    placeholder="Eine Option pro Zeile"
+                    placeholder={t('Eine Option pro Zeile')}
                     className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
                   />
                   <div className="flex justify-end gap-2">
@@ -882,13 +886,13 @@ export function DirectorTab({
                       onClick={() => setShowPollForm(false)}
                       className="rounded border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--fg-muted)]"
                     >
-                      Abbrechen
+                      {t('Abbrechen')}
                     </button>
                     <button
                       type="submit"
                       className="rounded bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[var(--accent-fg)]"
                     >
-                      Starten
+                      {t('Starten')}
                     </button>
                   </div>
                 </form>
@@ -924,13 +928,13 @@ export function DirectorTab({
                       onClick={() => dispatch({ type: 'poll.close', pollId: activePoll.id })}
                       className="text-xs text-[var(--fg-muted)] hover:text-red-400"
                     >
-                      Abstimmung schließen
+                      {t('Abstimmung schließen')}
                     </button>
                   </div>
                 </div>
               ) : (
                 <p className="text-xs text-[var(--fg-muted)]">
-                  Keine aktive Abstimmung. Starte eine Umfrage für die Spieler-Smartphones.
+                  {t('Keine aktive Abstimmung. Starte eine Umfrage für die Spieler-Smartphones.')}
                 </p>
               )}
             </section>
@@ -943,14 +947,14 @@ export function DirectorTab({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Inventar von ${inventoryChar.name}`}
+          aria-label={t('Inventar von {name}', { name: inventoryChar.name })}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
         >
           <div className="w-full max-w-md rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] p-5">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div>
                 <h3 className="font-display text-base font-semibold text-[var(--fg)]">
-                  Inventar · {inventoryChar.name}
+                  {t('Inventar · {name}', { name: inventoryChar.name })}
                 </h3>
                 <p className="text-xs text-[var(--fg-muted)]">
                   {inventoryChar.dossier.profession} · {inventoryChar.needs.hp}/{inventoryChar.needs.maxHp} {state.rules.lifeUnitName}
@@ -958,7 +962,7 @@ export function DirectorTab({
               </div>
               <button
                 type="button"
-                aria-label="Inventar schließen"
+                aria-label={t('Inventar schließen')}
                 onClick={() => setInventoryCharId(null)}
                 className="rounded p-1 text-[var(--fg-muted)] hover:text-[var(--fg)]"
               >
@@ -985,14 +989,14 @@ export function DirectorTab({
                       }}
                       className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-[var(--accent)] whitespace-nowrap shrink-0"
                     >
-                      Auf Bühne
+                      {t('Auf Bühne')}
                     </button>
                   </div>
                 ))}
               {state.uniqueItems.filter(
                 (i) => i.ownerType === 'character' && i.ownerId === inventoryChar.id
               ).length === 0 && (
-                <p className="text-xs text-[var(--fg-muted)]">Keine Unikat-Items im Besitz.</p>
+                <p className="text-xs text-[var(--fg-muted)]">{t('Keine Unikat-Items im Besitz.')}</p>
               )}
             </div>
           </div>

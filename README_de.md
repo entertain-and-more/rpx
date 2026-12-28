@@ -74,6 +74,8 @@ Oberflächen im Browser:
 - **Beamer / Zweitmonitor-Bühne:** `http://127.0.0.1:3000/stage`
 - **Smartphone-Companion:** `http://127.0.0.1:3000/play` (oder QR-Code unter *KI & Schnittstelle* scannen)
 
+Die Oberfläche gibt es auf Deutsch und Englisch (Umschalter `DE | EN` im Regiepult und in der Smartphone-Ansicht, je Gerät gespeichert; ohne Wahl entscheidet die Browsersprache). Kampagneninhalte werden nicht übersetzt.
+
 ---
 
 ## Offline-Modus & optionale KI
