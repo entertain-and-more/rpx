@@ -330,6 +330,10 @@ export function filterStateForViewer(
     state.stage.mode === 'widget'
       ? state.widgets.find((w) => w.id === state.stage.activeWidgetId) ?? state.widgets[0]
       : undefined;
+  const shownItem =
+    state.stage.mode === 'item'
+      ? state.uniqueItems.find((i) => i.id === state.stage.activeItemId) ?? state.uniqueItems[0]
+      : undefined;
   return {
     ...state,
     chat: state.chat.filter((msg) =>
@@ -353,7 +357,12 @@ export function filterStateForViewer(
     },
     // Prepared widgets and handouts stay hidden until the GM shows them
     widgets: shownWidget ? [shownWidget] : [],
-    locations: state.locations.map((l) => ({ ...l, handouts: [] })),
+    locations: state.locations.map((l) => ({ ...l, handouts: [], triggers: {} })),
+    typicalItems: [],
+    uniqueItems: state.uniqueItems.filter(
+      (item) =>
+        item === shownItem || (item.ownerType === 'character' && item.ownerId === ownId)
+    ),
     characters: state.characters.map((c) =>
       c.id === ownId
         ? c

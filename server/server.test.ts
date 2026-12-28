@@ -8,7 +8,7 @@ import path from 'node:path';
 import { WebSocket } from 'ws';
 import { startServer, type ChronikServerInstance } from '../server.ts';
 import { createSeedState } from '../src/shared/seed.ts';
-import { clearAuthFailures, clearGmSessionCookies, setPinStoreDir } from './auth.ts';
+import { clearGmSessionCookies, setPinStoreDir } from './auth.ts';
 import { getAiStatus, getGeminiModels, isAiConfigured } from './gemini.ts';
 import {
   PythonRunnerDisabledError,
@@ -64,7 +64,6 @@ function withIsolatedEnv<T>(
   }
   setPinStoreDir(null);
   clearGmSessionCookies();
-  clearAuthFailures();
 
   const cleanup = () => {
     setPinStoreDir(null);
@@ -1506,16 +1505,15 @@ test('Hardening: repeated wrong player PINs and GM tokens are locked for a while
     const characterId = state.characters[0].id;
     await post(`/api/v1/characters/${characterId}/pin`, { pin: '4711' });
 
-    // A correct login clears earlier failures
+    // A correct login does not use up an attempt
     for (let i = 0; i < 4; i++) {
       assert.equal((await post('/api/v1/play/auth', { characterId, pin: '0000' })).status, 401);
     }
     assert.equal((await post('/api/v1/play/auth', { characterId, pin: '4711' })).status, 200);
-
-    for (let i = 0; i < 5; i++) {
-      assert.equal((await post('/api/v1/play/auth', { characterId, pin: '0000' })).status, 401);
-    }
+    assert.equal((await post('/api/v1/play/auth', { characterId, pin: '0000' })).status, 401);
     assert.equal((await post('/api/v1/play/auth', { characterId, pin: '4711' })).status, 429);
+    const padded = await post('/api/v1/play/auth', { characterId: ` ${characterId} `, pin: '4711' });
+    assert.equal(padded.status, 429);
 
     for (let i = 0; i < 5; i++) {
       assert.equal((await post('/api/v1/gm/auth', { token: 'wrong' })).status, 401);
@@ -1618,6 +1616,8 @@ test('Hardening: public views and the public context carry no GM-only material',
       const view = JSON.parse(res.text);
       assert.ok(!res.text.includes('NUR_SPIELLEITUNG'), route);
       assert.equal(view.agents.systemPrompts.gm, '');
+      assert.deepEqual(view.uniqueItems, []);
+      assert.ok(view.locations.every((l: { triggers: object }) => !Object.keys(l.triggers).length));
       assert.deepEqual(view.widgets, view.stage.mode === 'widget' ? view.widgets : []);
       assert.ok(
         view.characters.every((c: { dossier: { background: string } }) => !c.dossier.background)

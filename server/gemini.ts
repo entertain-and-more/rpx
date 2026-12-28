@@ -277,6 +277,8 @@ export async function runAgentTurn(
   });
 
   const actions: StateAction[] = [];
+  const apply: StateUpdate = (current) =>
+    actions.reduce((acc, action) => applyStateAction(acc, action), current);
   const appliedTools: string[] = [];
 
   if (response.functionCalls && response.functionCalls.length > 0) {
@@ -350,7 +352,7 @@ export async function runAgentTurn(
         typeof args.code === 'string'
       ) {
         try {
-          const pyRes = await runSandboxedPython(args.code, state);
+          const pyRes = await runSandboxedPython(args.code, apply(state));
           action = {
             type: 'widget.push',
             widget: {
@@ -397,7 +399,7 @@ export async function runAgentTurn(
   }
 
   return {
-    apply: (current) => actions.reduce((acc, action) => applyStateAction(acc, action), current),
+    apply,
     replyText,
     speaker,
     appliedTools,

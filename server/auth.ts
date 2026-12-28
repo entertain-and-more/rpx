@@ -322,38 +322,6 @@ export function isCrossOriginRequest(headers: IncomingMessage['headers']): boole
   return parsed.host !== headers.host && parsed.host !== forwardedHost;
 }
 
-const MAX_AUTH_FAILURES = 5;
-const AUTH_LOCK_MS = 60_000;
-const authFailures = new Map<string, { count: number; lastAt: number }>();
-
-/** Seconds until another attempt is allowed, or 0. */
-export function getAuthLockSeconds(key: string): number {
-  const entry = authFailures.get(key);
-  if (!entry) return 0;
-  const remaining = entry.lastAt + AUTH_LOCK_MS - Date.now();
-  if (remaining <= 0) {
-    authFailures.delete(key);
-    return 0;
-  }
-  return entry.count >= MAX_AUTH_FAILURES ? Math.ceil(remaining / 1000) : 0;
-}
-
-export function recordAuthFailure(key: string): void {
-  const now = Date.now();
-  for (const [k, entry] of authFailures) {
-    if (now - entry.lastAt > AUTH_LOCK_MS) authFailures.delete(k);
-  }
-  authFailures.set(key, { count: (authFailures.get(key)?.count ?? 0) + 1, lastAt: now });
-}
-
-export function clearAuthFailures(key?: string): void {
-  if (key === undefined) {
-    authFailures.clear();
-  } else {
-    authFailures.delete(key);
-  }
-}
-
 export function isLoopbackRequest(req: Pick<IncomingMessage, 'socket' | 'headers'>): boolean {
   if (process.env.RPX_GM_REQUIRE_TOKEN_ON_LOOPBACK === '1') {
     return false;

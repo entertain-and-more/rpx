@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -38,9 +39,7 @@ import {
 import {
   GM_SESSION_COOKIE,
   extractBearerToken,
-  clearAuthFailures,
   extractPlayerToken,
-  getAuthLockSeconds,
   getOrCreateGmToken,
   hasCharacterPin,
   isGmAuthorizedRequest,
@@ -48,7 +47,6 @@ import {
   isLoopbackRequest,
   issueGmSessionCookie,
   issuePlayerToken,
-  recordAuthFailure,
   resolveAuthenticatedPlayerId,
   revokeGmSessionCookie,
   setCharacterPin,
@@ -121,24 +119,31 @@ function sendCampaignChanged(res: express.Response) {
   });
 }
 
-/** Answers with 429 and returns true while too many failed logins are on record. */
-function rejectWhileLocked(res: express.Response, key: string): boolean {
-  const seconds = getAuthLockSeconds(key);
-  if (seconds === 0) return false;
-  res.setHeader('Retry-After', String(seconds));
-  res.status(429).json({
-    ok: false,
-    code: 'auth_locked',
-    error: `Zu viele Fehlversuche. Bitte in ${seconds} Sekunden erneut versuchen.`,
+/** Counts only failed logins; successful ones do not use up attempts. */
+function limitFailedLogins(keyPrefix: (req: express.Request) => string) {
+  return rateLimit({
+    windowMs: 60_000,
+    limit: 5,
+    skipSuccessfulRequests: true,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    // The socket address counts; X-Forwarded-For could be chosen by the client.
+    keyGenerator: (req) => `${keyPrefix(req)}:${ipKeyGenerator(req.socket.remoteAddress ?? '')}`,
+    validate: { xForwardedForHeader: false, forwardedHeader: false },
+    message: {
+      ok: false,
+      code: 'auth_locked',
+      error: 'Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.',
+    },
   });
-  return true;
 }
 
 /** Vite replaces its default list with ours, so the defaults are repeated here. */
 function getViteDenyList(): string[] {
   const dataRoot = getDataRoot()
-    .replace(/\\/g, '/')
-    .replace(/[()[\]{}!*?+@|]/g, '\\$&');
+    .split(path.sep)
+    .join('/')
+    .replace(/[\\()[\]{}!*?+@|]/g, '\\$&');
   return [
     '.env',
     '.env.*',
@@ -381,14 +386,7 @@ export async function createChronikApp(options?: {
           soundId?: string;
         };
         if (msg.type === 'gm:auth') {
-          const lockKey = `gm:${req.socket.remoteAddress}`;
-          const locked = getAuthLockSeconds(lockKey) > 0;
-          const valid = !session.forcedStage && !locked && verifyGmToken(msg.token);
-          if (!valid && !session.forcedStage && !locked) {
-            recordAuthFailure(lockKey);
-          }
-          if (valid) {
-            clearAuthFailures(lockKey);
+          if (!session.forcedStage && verifyGmToken(msg.token)) {
             session.gmAuthorized = true;
             session.playerToken = undefined;
             ws.send(JSON.stringify({ type: 'auth:ok', authorized: true }));
@@ -500,19 +498,15 @@ export async function createChronikApp(options?: {
     });
   });
 
-  app.post('/api/v1/gm/auth', (req, res) => {
+  app.post('/api/v1/gm/auth', limitFailedLogins(() => 'gm'), (req, res) => {
     const candidate = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
-    const lockKey = `gm:${req.socket.remoteAddress}`;
-    if (rejectWhileLocked(res, lockKey)) return;
     if (!verifyGmToken(candidate)) {
-      recordAuthFailure(lockKey);
       return res.status(401).json({
         ok: false,
         code: 'gm_auth_invalid',
         error: 'Ungültiger GM-Zugangs-Token.',
       });
     }
-    clearAuthFailures(lockKey);
     const cookieId = issueGmSessionCookie();
     res.setHeader(
       'Set-Cookie',
@@ -668,7 +662,8 @@ export async function createChronikApp(options?: {
     }
   });
 
-  app.post('/api/v1/play/auth', (req, res) => {
+  const limitPinLogins = limitFailedLogins((req) => `pin:${String(req.body?.characterId).trim()}`);
+  app.post('/api/v1/play/auth', limitPinLogins, (req, res) => {
     const characterId = typeof req.body?.characterId === 'string' ? req.body.characterId.trim() : '';
     const pin = typeof req.body?.pin === 'string' ? req.body.pin : '';
     const char = state.characters.find((c) => c.id === characterId);
@@ -676,13 +671,9 @@ export async function createChronikApp(options?: {
       return res.status(404).json({ error: 'Charakter nicht gefunden.' });
     }
     if (hasCharacterPin(characterId)) {
-      const lockKey = `pin:${characterId}:${req.socket.remoteAddress}`;
-      if (rejectWhileLocked(res, lockKey)) return;
       if (!verifyCharacterPin(characterId, pin)) {
-        recordAuthFailure(lockKey);
         return res.status(401).json({ error: 'Falscher Spieler-PIN. Bitte erneut versuchen.' });
       }
-      clearAuthFailures(lockKey);
     }
     const token = issuePlayerToken(characterId);
     return res.json({ ok: true, characterId, token });
@@ -1264,6 +1255,14 @@ export async function createChronikApp(options?: {
   });
 
   app.post('/api/v1/ai/biograph', requireGmAuth, async (_req, res) => {
+    if (chronistRunning) {
+      return res.status(409).json({
+        ok: false,
+        code: 'chronist_busy',
+        error: 'Der Chronist wertet die Mitschrift gerade schon aus.',
+      });
+    }
+    chronistRunning = true;
     try {
       const epoch = campaignEpoch;
       const result = await runBiographSync(state);
@@ -1281,6 +1280,8 @@ export async function createChronikApp(options?: {
     } catch (err) {
       const deltaPrompt = buildDeltaContext(state, { maxMessages: 16 }).briefingText;
       return sendAiRouteError(res, err, 'Biograph-Analyse fehlgeschlagen.', deltaPrompt);
+    } finally {
+      chronistRunning = false;
     }
   });
 

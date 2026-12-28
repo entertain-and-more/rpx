@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionState, StateAction } from '../shared/types';
 import { audioEngine } from '../utils/audioEngine';
-import { fetchJson, getGmToken } from '../utils/api';
+import { fetchJson, getGmToken, onGmTokenChange } from '../utils/api';
 
 export function useSessionSync(options?: {
   enableAudioPlayback?: boolean;
@@ -15,6 +15,13 @@ export function useSessionSync(options?: {
   const enableAudio = options?.enableAudioPlayback ?? false;
   const view = options?.view ?? 'gm';
   const playerToken = options?.playerToken ?? null;
+
+  // The server fixes the role when the socket opens, so a new token needs a new socket.
+  const [gmTokenRevision, setGmTokenRevision] = useState(0);
+  useEffect(() => {
+    if (view !== 'gm') return undefined;
+    return onGmTokenChange(() => setGmTokenRevision((n) => n + 1));
+  }, [view]);
 
   const stateRequestUrl =
     view === 'stage'
@@ -147,7 +154,7 @@ export function useSessionSync(options?: {
       if (stateRetryTimer) window.clearTimeout(stateRetryTimer);
       wsRef.current?.close();
     };
-  }, [enableAudio, stateRequestUrl, buildStateRequestInit, view, playerToken]);
+  }, [enableAudio, stateRequestUrl, buildStateRequestInit, view, playerToken, gmTokenRevision]);
 
   useEffect(() => {
     if (state?.world.genreTheme) {
