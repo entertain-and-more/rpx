@@ -1681,6 +1681,16 @@ test('Hardening: companions keep the inventory without a PIN and need the PIN on
     } finally {
       ws.close();
     }
+
+    const auth = await post('/api/v1/play/auth', { characterId: karin, pin: '0815' });
+    const headers = { 'X-RPX-Player-Token': JSON.parse(auth.text).token };
+    assert.ok((await itemsOf(karin, headers)).length > 0);
+    const { activeCampaignId } = JSON.parse(
+      (await rawRequest(inst.port, 'GET', '/api/v1/campaigns')).text
+    );
+    await post('/api/v1/campaigns', { name: 'Kopie', mode: 'clone' });
+    await post(`/api/v1/campaigns/${activeCampaignId}/activate`, {});
+    assert.deepEqual(await itemsOf(karin, headers), [], 'tokens end with the campaign');
   });
 });
 

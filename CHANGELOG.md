@@ -22,7 +22,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - Beim Zurücksetzen einer Kampagne bleibt der bisherige Stand als ZIP unter `data/backups/before_reset_*.zip` erhalten. Bisher überschrieb der nächste Speichervorgang die einzige Sicherung.
 - Änderungen, die während einer laufenden KI-Antwort gemacht werden, gehen nicht mehr verloren. Wird die Kampagne währenddessen gewechselt, wird das KI-Ergebnis verworfen (`409`).
 - Importierte Kampagnen übernehmen keine PIN-Kennzeichen der zuvor aktiven Kampagne mehr.
-- Die Smartphone-Ansicht fragt den PIN erneut ab, wenn die Anmeldung nicht mehr gilt, zum Beispiel nach einem Serverneustart oder PIN-Wechsel. In Kampagnen ohne die Beispielfigur wirkt die Anmeldung jetzt auch auf Inventar und Flüsternachrichten.
+- Die Smartphone-Ansicht fragt den PIN erneut ab, wenn die Anmeldung nicht mehr gilt, zum Beispiel nach einem Serverneustart, PIN- oder Kampagnenwechsel. In Kampagnen ohne die Beispielfigur wirkt die Anmeldung jetzt auch auf Inventar und Flüsternachrichten.
 
 ## [2.0.0] - 2026-12-06
 

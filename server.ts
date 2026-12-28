@@ -48,6 +48,7 @@ import {
   issueGmSessionCookie,
   issuePlayerToken,
   resolveAuthenticatedPlayerId,
+  revokeAllPlayerTokens,
   revokeGmSessionCookie,
   setCharacterPin,
   verifyCharacterPin,
@@ -176,6 +177,11 @@ export async function createChronikApp(options?: {
   let state: SessionState = loadPersistedState();
   // Changes whenever the whole campaign is replaced, so late async results can be dropped.
   let campaignEpoch = 0;
+  function beginCampaignEpoch() {
+    campaignEpoch++;
+    // PINs belong to a campaign, and copies share character ids
+    revokeAllPlayerTokens();
+  }
 
   function viewerCacheKey(viewer: StateViewer): string {
     return viewer.role === 'player' ? `player:${viewer.characterId}` : viewer.role;
@@ -889,7 +895,7 @@ export async function createChronikApp(options?: {
         activate,
       });
       if (activate) {
-        campaignEpoch++;
+        beginCampaignEpoch();
         state = result.state;
         broadcastStateSync();
       }
@@ -908,7 +914,7 @@ export async function createChronikApp(options?: {
   app.post('/api/v1/campaigns/:id/activate', requireGmAuth, (req, res) => {
     try {
       const result = switchCampaign(req.params.id);
-      campaignEpoch++;
+      beginCampaignEpoch();
       state = result.state;
       broadcastStateSync();
       return res.json({
@@ -967,7 +973,7 @@ export async function createChronikApp(options?: {
       const activate = req.body?.activate !== false;
       const imported = importCampaignZip(zipBuffer, { name, activate });
       if (activate) {
-        campaignEpoch++;
+        beginCampaignEpoch();
         state = imported.state;
         broadcastStateSync();
       }
@@ -1038,7 +1044,7 @@ export async function createChronikApp(options?: {
         },
       ],
     };
-    campaignEpoch++;
+    beginCampaignEpoch();
     commitState(attachPinFlags(next));
     return res.json({ ok: true, state });
   });
@@ -1046,7 +1052,7 @@ export async function createChronikApp(options?: {
   app.post('/api/v1/session/reset', requireGmAuth, (_req, res) => {
     try {
       const fresh = resetToSeedState();
-      campaignEpoch++;
+      beginCampaignEpoch();
       commitState(fresh);
       return res.json({ ok: true, state: fresh });
     } catch (err) {
