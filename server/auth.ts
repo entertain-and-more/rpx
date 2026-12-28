@@ -151,12 +151,8 @@ export function revokeTokensForCharacter(characterId: string): void {
   }
 }
 
-export function revokeAllPlayerTokens(): void {
-  activeTokens.clear();
-}
-
 export function clearAllCharacterPins(): void {
-  revokeAllPlayerTokens();
+  activeTokens.clear();
   const pinFile = getPinFilePath();
   try {
     if (fs.existsSync(pinFile)) {
