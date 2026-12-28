@@ -24,6 +24,7 @@ Legacy RPX Pro v1 (`1.0.0`, PySide6/Qt6 LGPL-3.0 desktop application) remains ar
 | `react` | `^19.0.1` | Declarative UI rendering | MIT |
 | `react-dom` | `^19.0.1` | Browser DOM integration | MIT |
 | `express` | `^4.21.2` | HTTP API & production static server | MIT |
+| `express-rate-limit` | `^8.7.6` | Limits failed login attempts | MIT |
 | `ws` | `^8.23.1` | Real-time state & audio WebSocket sync | MIT |
 | `lucide-react` | `^0.546.0` | Studio, stage & mobile iconography | ISC |
 | `motion` | `^12.23.24` | Scene & overlay transitions | MIT |
@@ -42,7 +43,7 @@ Legacy RPX Pro v1 (`1.0.0`, PySide6/Qt6 LGPL-3.0 desktop application) remains ar
 | `@vitejs/plugin-react` | `^6.1.1` | React JSX transform | MIT |
 | `tailwindcss` / `@tailwindcss/vite` | `^4.3.3` | Utility styling | MIT |
 | `autoprefixer` | `^10.4.21` | CSS vendor prefixing | MIT |
-| `esbuild` | `^0.25.0` | Server bundle compilation (`dist-server/server.mjs`) | MIT |
+| `esbuild` | `^0.28.0` | Server bundle compilation (`dist-server/server.mjs`) | MIT |
 | `tsx` | `^4.21.0` | TypeScript runtime for dev server | MIT |
 | `typescript` | `^7.0.2` | Static type checking (`tsc --noEmit`) | Apache-2.0 |
 | `@types/{express,node,qrcode,react,react-dom,ws}` | see `package.json` | TypeScript definitions | MIT |

@@ -21,6 +21,7 @@ the property of their creators.
 Package: react (^19.0.1) | License: MIT
 Package: react-dom (^19.0.1) | License: MIT
 Package: express (^4.21.2) | License: MIT
+Package: express-rate-limit (^8.7.6) | License: MIT
 Package: ws (^8.23.1) | License: MIT
 Package: lucide-react (^0.546.0) | License: ISC
 Package: motion (^12.23.24) | License: MIT
@@ -37,7 +38,7 @@ Package: @vitejs/plugin-react (^6.1.1) | License: MIT
 Package: tailwindcss (^4.3.3) | License: MIT
 Package: @tailwindcss/vite (^4.3.3) | License: MIT
 Package: autoprefixer (^10.4.21) | License: MIT
-Package: esbuild (^0.25.0) | License: MIT
+Package: esbuild (^0.28.0) | License: MIT
 Package: tsx (^4.21.0) | License: MIT
 Package: typescript (^7.0.2) | License: Apache-2.0
 Package: @types/express, @types/node, @types/qrcode, @types/react,
