@@ -487,8 +487,10 @@ export async function createChronikApp(options?: {
 
   /** Addresses for other devices; empty if the server only listens on this computer. */
   function getDeviceBaseUrls(): string[] {
-    if (process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL') {
-      return [process.env.APP_URL.replace(/\/+$/, '')];
+    const appUrl = process.env.APP_URL?.replace(/\/+$/, '');
+    // A loopback APP_URL (as in .env.example) would point other devices to themselves.
+    if (appUrl && appUrl !== 'MY_APP_URL' && !/^https?:\/\/(localhost|127\.|\[::1\])/i.test(appUrl)) {
+      return [appUrl];
     }
     const addr = server.address();
     if (!addr || typeof addr !== 'object') return [];

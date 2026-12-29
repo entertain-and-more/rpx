@@ -14,7 +14,7 @@
 
 | Version | Status | Notes |
 | --- | --- | --- |
-| `2.0.x` | Supported | Active RPX v2 (Chronik Studio) release line |
+| `2.1.x` | Supported | Active RPX v2 (Chronik Studio) release line |
 | `1.0.x` | Archived | Legacy PySide6 Desktop preserved at `archive/v1-desktop` / tag `v1.0.0` |
 | `< 1.0.0` | Unsupported | End of life |
 
@@ -58,7 +58,7 @@ This software is provided as an unremunerated open-source contribution. Under Ge
 
 | Version | Status | Hinweis |
 | --- | --- | --- |
-| `2.0.x` | Unterstützt | Aktive Linie **RPX v2 (Chronik Studio)** |
+| `2.1.x` | Unterstützt | Aktive Linie **RPX v2 (Chronik Studio)** |
 | `1.0.x` | Archiviert | Frühere PySide6-Desktop-Linie unter `archive/v1-desktop` / Tag `v1.0.0` |
 | `< 1.0.0` | Nicht unterstützt | Lebenszyklus beendet |
 

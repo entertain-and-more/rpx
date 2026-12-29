@@ -1751,4 +1751,9 @@ test('gm/status offers device addresses to the game master only', async () => {
     ).json()) as Record<string, unknown>;
     assert.equal('lanUrls' in other, false);
   });
+  // Only listens on this computer: a loopback APP_URL must not be offered to other devices.
+  await withServer({ RPX_GM_TOKEN: 'rpx-lan-urls-token-0123456789', APP_URL: 'http://localhost:3000' }, async ({ baseUrl }) => {
+    const own = (await (await fetch(`${baseUrl}/api/v1/gm/status`)).json()) as { lanUrls?: string[] };
+    assert.deepEqual(own.lanUrls, []);
+  });
 });
