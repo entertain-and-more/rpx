@@ -2,7 +2,7 @@
 
 # rpx
 
-> RPX v2 — Chronik Studio (`2.0.0`): Local-first tabletop RPG control center, synchronized stage (/stage), smartphone companion (/play), confidentiality-filtered whispers, opt-in Python visualization runner, and agent API.
+> RPX v2 — Chronik Studio (`2.1.0`): Local-first tabletop RPG control center, synchronized stage (/stage), smartphone companion (/play), confidentiality-filtered whispers, opt-in Python visualization runner, and agent API.
 
 Canonical repository: https://github.com/entertain-and-more/rpx
 Legacy v1 (PySide6 Desktop `1.0.0`) archive: https://github.com/entertain-and-more/rpx/tree/archive/v1-desktop (Release `v1.0.0`)

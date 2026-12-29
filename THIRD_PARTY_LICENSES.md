@@ -1,6 +1,6 @@
 # Third-Party Licenses & Software Inventory (RPX v2 — Chronik Studio)
 
-> **Project:** `entertain-and-more/rpx` (`2.0.0`, RPX v2 — Chronik Studio)
+> **Project:** `entertain-and-more/rpx` (`2.1.0`, RPX v2 — Chronik Studio)
 > **Audited:** 2026-12-06
 > **Repository License:** [MIT License](LICENSE)
 > **Canonical Notice:** [NOTICE](NOTICE)

@@ -1,5 +1,9 @@
 /** English UI texts. Key: the German source text. */
 export const EN: Record<string, string> = {
+  'Keine Netzwerkadresse gefunden. Verbinde diesen Rechner mit demselben WLAN wie die Smartphones.':
+    'No network address found. Connect this computer to the same Wi-Fi as the phones.',
+  'Netzwerkadresse für andere Geräte':
+    'Network address for other devices',
   '„{title}“ ({kind}) in {ms} ms erstellt & auf Spielerbühne geschaltet.':
     '“{title}” ({kind}) created in {ms} ms & shown on the player stage.',
   '{h} Std {m} Min':

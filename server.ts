@@ -62,6 +62,7 @@ import {
   runSandboxedPython,
 } from './server/pythonRunner.ts';
 import { getDataRoot } from './server/fsUtils.ts';
+import { lanBaseUrls } from './server/lanUrls.ts';
 import { renderLlmsTxt, renderSkillMd } from './server/agentDocs.ts';
 import {
   AiOfflineError,
@@ -484,6 +485,16 @@ export async function createChronikApp(options?: {
     return `${proto}://${host}`;
   }
 
+  /** Addresses for other devices; empty if the server only listens on this computer. */
+  function getDeviceBaseUrls(): string[] {
+    if (process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL') {
+      return [process.env.APP_URL.replace(/\/+$/, '')];
+    }
+    const addr = server.address();
+    if (!addr || typeof addr !== 'object') return [];
+    return addr.address === '0.0.0.0' || addr.address === '::' ? lanBaseUrls(addr.port) : [];
+  }
+
   // Open LLM Discovery & Playbook endpoints
   app.get('/llms.txt', (req, res) => {
     res.type('text/plain; charset=utf-8').send(
@@ -514,6 +525,7 @@ export async function createChronikApp(options?: {
       hint: aiStatus.hint,
       activeCampaignId: campaigns.activeCampaignId,
       campaigns: campaigns.campaigns,
+      ...(authorized ? { lanUrls: getDeviceBaseUrls() } : {}),
       ...(isLoopback && authorized ? { gmToken: getOrCreateGmToken() } : {}),
     });
   });
@@ -1464,6 +1476,15 @@ export async function startServer(options?: {
   };
 }
 
+/** What the start window shows, also used by scripts/run-server.mjs. */
+export function startupLines(inst: { port: number; gmToken: string }, lanUrls = lanBaseUrls(inst.port)): string[] {
+  return [
+    `RPX v2 (Chronik Studio) listening on http://127.0.0.1:${inst.port}`,
+    `Other devices in the network: ${lanUrls.join(', ') || 'no network address found'}`,
+    `GM LAN Access Token (keep private for GM/Agents): ${inst.gmToken}`,
+  ];
+}
+
 function isDirectEntry(): boolean {
   const entry = process.argv[1];
   if (!entry) return false;
@@ -1478,8 +1499,7 @@ function isDirectEntry(): boolean {
 if (isDirectEntry()) {
   startServer()
     .then((inst) => {
-      console.log(`RPX v2 (Chronik Studio) listening on http://127.0.0.1:${inst.port} (LAN: http://0.0.0.0:${inst.port})`);
-      console.log(`GM LAN Access Token (keep private for GM/Agents): ${inst.gmToken}`);
+      for (const line of startupLines(inst)) console.log(line);
     })
     .catch((err) => {
       console.error('Failed to start Chronik Studio server:', err);

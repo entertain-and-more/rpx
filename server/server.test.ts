@@ -7,7 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { startServer, type ChronikServerInstance } from '../server.ts';
+import { startServer, startupLines, type ChronikServerInstance } from '../server.ts';
 import { createSeedState } from '../src/shared/seed.ts';
 import { clearGmSessionCookies, setPinStoreDir } from './auth.ts';
 import { getAiStatus, getGeminiModels, isAiConfigured } from './gemini.ts';
@@ -31,6 +31,7 @@ import {
   readWorkspaceFile,
 } from './store.ts';
 import { createZipBuffer, extractVerifiedZipBuffer } from './zipBundle.ts';
+import { lanBaseUrls } from './lanUrls.ts';
 
 function withIsolatedEnv<T>(
   overrides: Record<string, string | undefined>,
@@ -338,6 +339,7 @@ test('A2: LAN HTTP routes reject unauthenticated GM access with 401 and accept C
       assert.equal(lanStatus.authorized, false);
       assert.equal(lanStatus.isLoopback, false);
       assert.equal('gmToken' in lanStatus, false);
+      assert.equal('lanUrls' in lanStatus, false);
 
       const localStatusRes = await fetch(`${baseUrl}/api/v1/gm/status`);
       assert.equal(localStatusRes.status, 200);
@@ -1720,5 +1722,33 @@ test('Hardening: an imported campaign does not inherit PIN flags of the active o
 
     const imported = importCampaignZip(zip, { activate: true });
     assert.ok(imported.state.characters.every((c) => !c.hasPin));
+  });
+});
+
+test('lanBaseUrls lists reachable IPv4 addresses, home network first', () => {
+  const entry = (address: string, internal = false, family: 'IPv4' | 'IPv6' = 'IPv4') =>
+    ({ address, internal, family, netmask: '', mac: '', cidr: null, scopeid: 0 }) as os.NetworkInterfaceInfo;
+  assert.deepEqual(
+    lanBaseUrls(3000, {
+      vpn: [entry('203.0.113.5')],
+      lo: [entry('127.0.0.1', true)],
+      wifi: [entry('fe80::1', false, 'IPv6'), entry('169.254.1.2'), entry('192.168.0.0')],
+      office: [entry('10.0.0.0'), entry('172.16.0.0')],
+    }),
+    ['http://192.168.0.0:3000', 'http://10.0.0.0:3000', 'http://172.16.0.0:3000', 'http://203.0.113.5:3000']
+  );
+  assert.deepEqual(lanBaseUrls(3000, {}), []);
+  assert.match(startupLines({ port: 3000, gmToken: 't' }, ['http://192.168.0.0:3000']).join('\n'), /network: http:\/\/192\.168\.0\.0:3000/);
+  assert.match(startupLines({ port: 3000, gmToken: 't' }, []).join('\n'), /no network address found/);
+});
+
+test('gm/status offers device addresses to the game master only', async () => {
+  await withServer({ RPX_GM_TOKEN: 'rpx-lan-urls-token-0123456789', APP_URL: 'https://rpx.example/' }, async ({ baseUrl }) => {
+    const own = (await (await fetch(`${baseUrl}/api/v1/gm/status`)).json()) as { lanUrls?: string[] };
+    assert.deepEqual(own.lanUrls, ['https://rpx.example']);
+    const other = (await (
+      await fetch(`${baseUrl}/api/v1/gm/status`, { headers: { 'x-forwarded-for': '203.0.113.55' } })
+    ).json()) as Record<string, unknown>;
+    assert.equal('lanUrls' in other, false);
   });
 });

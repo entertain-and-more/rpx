@@ -30,6 +30,15 @@ export interface GmStatusInfo {
   activeCampaignId: string;
   campaigns: CampaignSummary[];
   gmToken?: string;
+  /** Base URLs for phones and other devices, home network first (GM only). */
+  lanUrls?: string[];
+}
+
+/** Base URL for links meant for other devices: 127.0.0.1 would point a phone to itself. */
+export function deviceBaseUrl(location: { origin: string; hostname: string }, lanUrls: string[], chosen = ''): string {
+  const onThisComputer = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  if (!onThisComputer || lanUrls.length === 0) return location.origin;
+  return lanUrls.includes(chosen) ? chosen : lanUrls[0];
 }
 
 export function arrayBufferToBase64(buffer: ArrayBuffer): string {

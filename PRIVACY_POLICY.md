@@ -6,7 +6,7 @@
 
 ## English
 
-**RPX v2 (Chronik Studio)** (`2.0.0`) is a local-first tabletop RPG control center. By default, it runs completely offline without cloud accounts, telemetry, or analytics.
+**RPX v2 (Chronik Studio)** (`2.1.0`) is a local-first tabletop RPG control center. By default, it runs completely offline without cloud accounts, telemetry, or analytics.
 
 - **No telemetry or tracking:** RPX contains no analytics, usage tracking, or hidden background phone-home connections.
 - **Local storage by default:** Campaigns, worlds, maps, character dossiers, audio uploads, and player PIN hashes remain strictly on your local disk inside `data/campaigns/` (or your configured `RPX_DATA_DIR`).
@@ -23,7 +23,7 @@ Privacy policy URL: https://github.com/entertain-and-more/rpx/blob/master/PRIVAC
 
 ## Deutsch
 
-**RPX v2 (Chronik Studio)** (`2.0.0`) ist ein Local-First-Regiepult für Pen-&-Paper-Rollenspiele. Standardmäßig arbeitet die Anwendung vollständig lokal ohne Cloud-Konto, Telemetrie oder Tracking.
+**RPX v2 (Chronik Studio)** (`2.1.0`) ist ein Local-First-Regiepult für Pen-&-Paper-Rollenspiele. Standardmäßig arbeitet die Anwendung vollständig lokal ohne Cloud-Konto, Telemetrie oder Tracking.
 
 - **Keine Telemetrie / Kein Tracking:** RPX enthält keinerlei Analyse-, Tracking- oder versteckte Hintergrundverbindungen.
 - **Lokale Datenspeicherung:** Kampagnen, Welten, Karten, Charakter-Dossiers, eigene Audio-Uploads und gehashte Spieler-PINs verbleiben lokal in `data/campaigns/` (bzw. im konfigurierten `RPX_DATA_DIR`).
