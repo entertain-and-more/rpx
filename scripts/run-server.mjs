@@ -21,7 +21,4 @@ if (typeof mod.startServer !== 'function') {
 }
 
 const inst = await mod.startServer();
-console.log(
-  `RPX v2 (Chronik Studio) listening on http://127.0.0.1:${inst.port} (LAN: http://0.0.0.0:${inst.port})`
-);
-console.log(`GM LAN Access Token (keep private for GM/Agents): ${inst.gmToken}`);
+for (const line of mod.startupLines(inst)) console.log(line);

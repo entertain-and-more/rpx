@@ -1,5 +1,5 @@
 # =============================================================================
-# Third-Party Software Inventory (Plain-Text Companion) - RPX v2 (2.0.0)
+# Third-Party Software Inventory (Plain-Text Companion) - RPX v2 (2.1.0)
 # =============================================================================
 # Project: entertain-and-more/rpx (RPX v2 - Chronik Studio)
 # Audited: 2026-12-06

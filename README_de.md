@@ -3,7 +3,7 @@
 [English](README.md) | [Deutsch](README_de.md)
 
 [![CI](https://github.com/entertain-and-more/rpx/actions/workflows/tests.yml/badge.svg)](https://github.com/entertain-and-more/rpx/actions/workflows/tests.yml)
-[![Version](https://img.shields.io/badge/Version-2.0.0-blue.svg)](https://github.com/entertain-and-more/rpx/releases)
+[![Version](https://img.shields.io/badge/Version-2.1.0-blue.svg)](https://github.com/entertain-and-more/rpx/releases)
 [![Offline-fähig](https://img.shields.io/badge/Modus-Local--First%20%7C%20Offline--bereit-success.svg)](#offline-modus--optionale-ki)
 [![LLM Bereit](https://img.shields.io/badge/llms.txt%20%7C%20SKILL.md-bereit-purple.svg)](SKILL.md)
 [![Lizenz](https://img.shields.io/badge/Lizenz-MIT-green.svg)](LICENSE)
@@ -72,7 +72,7 @@ npm start
 Oberflächen im Browser:
 - **Spielleiter-Regiepult:** `http://127.0.0.1:3000/`
 - **Beamer / Zweitmonitor-Bühne:** `http://127.0.0.1:3000/stage`
-- **Smartphone-Companion:** `http://127.0.0.1:3000/play` (oder QR-Code unter *KI & Schnittstelle* scannen)
+- **Smartphone-Companion:** `http://127.0.0.1:3000/play` auf diesem Rechner. Auf dem Smartphone den QR-Code unter *KI & Schnittstelle* scannen: Er enthält die Netzwerkadresse des Rechners, die auch das Startfenster zeigt.
 
 Die Oberfläche gibt es auf Deutsch und Englisch (Umschalter `DE | EN` im Regiepult und in der Smartphone-Ansicht, je Gerät gespeichert; ohne Wahl entscheidet die Browsersprache). Kampagneninhalte werden nicht übersetzt.
 

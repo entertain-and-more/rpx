@@ -3,7 +3,7 @@
 Alle wesentlichen Änderungen an diesem Projekt werden hier dokumentiert.
 Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
-## [Unreleased - v2]
+## [2.1.0] - 2026-12-29
 
 ### Neu
 - Oberfläche auf Deutsch oder Englisch: Umschalter `DE | EN` im Regiepult und in der Smartphone-Ansicht, gespeichert je Gerät; ohne Wahl entscheidet die Browsersprache. Die Bühne folgt der Wahl desselben Geräts. Kampagneninhalte, KI-Anweisungen und Protokolle bleiben unverändert.
@@ -18,6 +18,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - Der Entwicklungsserver (`npm run dev`) gibt den Datenordner nicht mehr als Dateien heraus.
 
 ### Behoben
+- Der QR-Code für Smartphones und die kopierten Links enthielten nach dem normalen Start `127.0.0.1` und waren auf anderen Geräten nicht erreichbar. Sie enthalten jetzt die Netzwerkadresse des Rechners; bei mehreren Netzen lässt sie sich unter `KI & Schnittstelle` auswählen.
 - Der Windows-Start (`START_RPX.bat`, `START.bat`) brach sofort mit einem Syntaxfehler ab. Er läuft jetzt, öffnet den Browser und installiert oder baut nach einem Update neu, statt den alten Stand zu starten. `RPX_NO_BROWSER=1` unterdrückt das Öffnen des Browsers.
 - `npm install` scheiterte ohne Bun an einem Versionskonflikt zwischen `vite` und `esbuild`.
 - Das Regiepult baut die Live-Verbindung nach An- und Abmeldung mit dem GM-Token neu auf und erhält danach auch laufend den vollständigen Stand.

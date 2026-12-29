@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { AgentConfig, GmStyle, InterjectionMode, SessionState, StateAction } from '../../shared/types';
 import { buildDeltaContext } from '../../shared/engine';
-import { clearGmToken, fetchJson, type GmStatusInfo } from '../../utils/api';
+import { clearGmToken, deviceBaseUrl, fetchJson, type GmStatusInfo } from '../../utils/api';
 import { t, msg, tx } from '../../i18n';
 
 interface AgentsApiTabProps {
@@ -50,8 +50,13 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
   const [promptFeedback, setPromptFeedback] = useState<string | null>(null);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-  const playUrl = `${origin}/play`;
-  const stageUrl = `${origin}/stage`;
+  const [chosenLanUrl, setChosenLanUrl] = useState('');
+  const lanUrls = gmStatus?.lanUrls ?? [];
+  const deviceUrl =
+    typeof window !== 'undefined' ? deviceBaseUrl(window.location, lanUrls, chosenLanUrl) : origin;
+  const deviceUrlIsLocal = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(deviceUrl);
+  const playUrl = `${deviceUrl}/play`;
+  const stageUrl = `${deviceUrl}/stage`;
   const delta = buildDeltaContext(state);
 
   function buildCopyPastePrompt(role: 'gm' | 'world' | 'biograph' | 'npc'): string {
@@ -381,7 +386,7 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                 </p>
                 <div className="mt-1 flex items-center gap-2">
                   <a
-                    href={playUrl}
+                    href="/play"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 font-mono-tabular text-[var(--accent)] hover:underline truncate"
@@ -397,13 +402,33 @@ export function AgentsApiTab({ state, dispatch, gmStatus, onRefreshStatus }: Age
                     {copiedKey === 'playUrl' ? t('Kopiert') : t('Link kopieren')}
                   </button>
                 </div>
+                {deviceUrlIsLocal ? (
+                  <p className="mt-1 text-amber-300">
+                    {t('Keine Netzwerkadresse gefunden. Verbinde diesen Rechner mit demselben WLAN wie die Smartphones.')}
+                  </p>
+                ) : lanUrls.length > 1 && deviceUrl !== origin ? (
+                  <select
+                    aria-label={t('Netzwerkadresse für andere Geräte')}
+                    value={deviceUrl}
+                    onChange={(e) => setChosenLanUrl(e.target.value)}
+                    className="mt-1 max-w-full rounded border border-[var(--border-strong)] bg-[var(--bg)] px-2 py-1 font-mono-tabular text-[var(--fg)]"
+                  >
+                    {lanUrls.map((url) => (
+                      <option key={url} value={url}>
+                        {url}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="mt-1 truncate font-mono-tabular text-[var(--fg-muted)]">{deviceUrl}</div>
+                )}
               </div>
 
               <div className="border-t border-[var(--border)] pt-2">
                 <div className="font-semibold text-[var(--fg)]">{t('Beamer / Zweitmonitor-Bühne')}</div>
                 <div className="mt-1 flex items-center gap-2">
                   <a
-                    href={stageUrl}
+                    href="/stage"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 font-mono-tabular text-[var(--accent)] hover:underline"

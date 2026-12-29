@@ -75,7 +75,7 @@ function getAiClient() {
     apiKey: process.env.GEMINI_API_KEY!.trim(),
     httpOptions: {
       headers: {
-        'User-Agent': 'rpx-chronik-studio/2.0',
+        'User-Agent': 'rpx-chronik-studio/2.1',
       },
     },
   });
@@ -95,7 +95,7 @@ function getTtsClient() {
       apiVersion: 'v1beta',
       httpOptions: {
         headers: {
-          'User-Agent': 'rpx-chronik-studio/2.0',
+          'User-Agent': 'rpx-chronik-studio/2.1',
         },
       },
     });

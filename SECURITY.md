@@ -14,7 +14,7 @@
 
 | Version | Status | Notes |
 | --- | --- | --- |
-| `2.0.x` | Supported | Active RPX v2 (Chronik Studio) release line |
+| `2.1.x` | Supported | Active RPX v2 (Chronik Studio) release line |
 | `1.0.x` | Archived | Legacy PySide6 Desktop preserved at `archive/v1-desktop` / tag `v1.0.0` |
 | `< 1.0.0` | Unsupported | End of life |
 
@@ -34,7 +34,7 @@ Use one of these confidential reporting channels:
 - **5-Business-Day Triage SLA**: Initial technical triage and severity rating within 5 business days.
 - **Regular Updates**: Status updates provided at least every 7 business days until patch release.
 
-### Security Invariants (`2.0.0`)
+### Security Invariants (`2.1.0`)
 
 - **Local-First Offline Default**: Runs 100% locally without telemetry or cloud accounts. External Gemini API requests occur only when `GEMINI_API_KEY` is explicitly configured and an AI action is triggered.
 - **LAN GM Authentication Gate**: Non-loopback and proxy-forwarded (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`) HTTP mutations, workspace reads/writes, campaign operations, and WebSocket `action` / `sfx:trigger` frames enforce `Authorization: Bearer <RPX_GM_TOKEN>`, `X-RPX-GM-Token`, or the `HttpOnly` session cookie issued by `POST /api/v1/gm/auth`.
@@ -58,7 +58,7 @@ This software is provided as an unremunerated open-source contribution. Under Ge
 
 | Version | Status | Hinweis |
 | --- | --- | --- |
-| `2.0.x` | Unterstützt | Aktive Linie **RPX v2 (Chronik Studio)** |
+| `2.1.x` | Unterstützt | Aktive Linie **RPX v2 (Chronik Studio)** |
 | `1.0.x` | Archiviert | Frühere PySide6-Desktop-Linie unter `archive/v1-desktop` / Tag `v1.0.0` |
 | `< 1.0.0` | Nicht unterstützt | Lebenszyklus beendet |
 
@@ -78,7 +78,7 @@ Nutze stattdessen folgende Kanäle:
 - **5-Werktage-Triage**: Technische Ersteinschätzung innerhalb von 5 Werktagen.
 - **Laufende Updates**: Statusberichte mindestens alle 7 Werktage bis zur Behebung.
 
-### Sicherheits-Invarianten (`2.0.0`)
+### Sicherheits-Invarianten (`2.1.0`)
 
 - **Local-First & Offline-Standard**: Keine Telemetrie, kein Tracking, kein Pflicht-Account. Ausgehende Anfragen an die Gemini-API erfolgen nur, wenn du selbst einen `GEMINI_API_KEY` setzt und KI-Aktionen auslöst.
 - **LAN-GM-Authentifizierung**: Zugriffe aus dem LAN oder hinter Proxy-Headern (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`) erfordern für alle schreibenden/privilegierten Routen sowie WebSocket-`action`/`sfx:trigger`-Frames ein gültiges GM-Token (`Bearer` / `X-RPX-GM-Token` / `HttpOnly`-Cookie).

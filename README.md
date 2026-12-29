@@ -3,7 +3,7 @@
 [English](README.md) | [Deutsch](README_de.md)
 
 [![CI](https://github.com/entertain-and-more/rpx/actions/workflows/tests.yml/badge.svg)](https://github.com/entertain-and-more/rpx/actions/workflows/tests.yml)
-[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](https://github.com/entertain-and-more/rpx/releases)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](https://github.com/entertain-and-more/rpx/releases)
 [![Offline Capable](https://img.shields.io/badge/mode-Local--First%20%7C%20Offline%20Ready-success.svg)](#offline-mode--optional-ai)
 [![LLM Ready](https://img.shields.io/badge/llms.txt%20%7C%20SKILL.md-ready-purple.svg)](SKILL.md)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -72,7 +72,7 @@ npm start
 Open:
 - **GM Console:** `http://127.0.0.1:3000/`
 - **Beamer / TV Player Stage:** `http://127.0.0.1:3000/stage`
-- **Smartphone Companion:** `http://127.0.0.1:3000/play` (or scan the QR code in *KI & Schnittstelle*)
+- **Smartphone Companion:** `http://127.0.0.1:3000/play` on this computer. On phones, scan the QR code in *KI & Schnittstelle*: it contains the network address of the host, which the start window shows as well.
 
 The interface is available in German and English (`DE | EN` switch in the GM console and the smartphone view, saved per device; the browser language decides until you choose). Campaign content is not translated.
 

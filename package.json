@@ -1,7 +1,7 @@
 {
   "name": "rpx-chronik-studio",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "RPX v2 (Chronik Studio) - Local-first tabletop RPG GM console with live stage (/stage), mobile companion (/play), Python sandbox, and agent API.",
   "license": "MIT",
   "type": "module",

@@ -1,6 +1,6 @@
 ---
 name: "rpx-chronik-studio"
-version: "2.0.0"
+version: "2.1.0"
 description: >-
   Control and automate RPX v2 (Chronik Studio): local-first tabletop RPG GM
   console (/), synchronized second-screen player stage (/stage), PIN-protected
@@ -10,7 +10,7 @@ description: >-
 
 # RPX v2 (Chronik Studio) — Static Agent Skill & API Reference
 
-> This file documents the canonical control surface of **RPX v2 (`2.0.0`)** in `entertain-and-more/rpx`.
+> This file documents the canonical control surface of **RPX v2 (`2.1.0`)** in `entertain-and-more/rpx`.
 > At runtime, every running server also exposes dynamic instance-specific `/SKILL.md` and `/llms.txt` endpoints populated with the active world, characters, and base URL.
 > Looking for the legacy **RPX Pro v1 (PySide6 Desktop)** codebase? See branch [`archive/v1-desktop`](https://github.com/entertain-and-more/rpx/tree/archive/v1-desktop) and release [`v1.0.0`](https://github.com/entertain-and-more/rpx/releases/tag/v1.0.0).
 > **Python 3 Runner Security Boundary:** `POST /api/v1/python/run` (and AI tool `run_python_widget`) are **disabled by default (`HTTP 403`)**. AST allowlisting and `-I` do not isolate OS-level process privileges; set `RPX_ENABLE_PYTHON_RUNNER=1` strictly in trusted GM environments.
